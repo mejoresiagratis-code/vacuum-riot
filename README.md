@@ -51,7 +51,11 @@ NEW RIOT crea un sonido nuevo dentro de márgenes musicales; MUTATE varía el ac
 
 `Source/Dsp.h` bloques DSP · `Source/Engine.h` voces y motor · `Source/Params.h` parámetros y márgenes del generador · `Source/Presets.h` presets · `Tests/Tests.cpp` pruebas (`VRTests carpeta` exporta un WAV por preset).
 
-## Licencias
+## Licencia
 
-- JUCE 8: AGPLv3 o licencia comercial. Para distribuir el plugin con código cerrado hay que acogerse a una licencia de JUCE.
-- Tipografías Shrikhand y Barlow Condensed: SIL OFL (textos en `Resources/`).
+Vacuum Riot es software libre bajo la [GNU Affero General Public License v3.0](LICENSE) (AGPLv3). Se distribuye sin ninguna garantía.
+
+Componentes de terceros:
+
+- JUCE 8: AGPLv3 o licencia comercial. Aquí se usa bajo AGPLv3; una versión de código cerrado requiere la licencia comercial de JUCE.
+- Tipografías Shrikhand y Barlow Condensed: SIL Open Font License (textos en `Resources/`).
