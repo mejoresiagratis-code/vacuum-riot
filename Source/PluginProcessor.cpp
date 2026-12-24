@@ -26,7 +26,7 @@ bool VacuumRiotProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 
 void VacuumRiotProcessor::prepareToPlay (double sr, int block)
 {
-    readPatch();
+    readPatch (engine.p);
     engine.prepare (sr);
     reverb.setSampleRate (sr);
     reverb.setParameters ({ 0.72f, 0.45f, 1.0f, 0.0f, 1.0f, 0.0f });
@@ -44,14 +44,13 @@ void VacuumRiotProcessor::reset()
     meterL = meterR = 0;
 }
 
-void VacuumRiotProcessor::readPatch()
+void VacuumRiotProcessor::readPatch (vr::Patch& p) const
 {
-    auto& p = engine.p;
     auto f = [] (std::atomic<float>* a) { return a->load (std::memory_order_relaxed); };
     auto i = [] (std::atomic<float>* a) { return (int) (a->load (std::memory_order_relaxed) + 0.5f); };
     static constexpr float rates[] { 0, 0.5f, 1, 2, 3, 4, 6, 8 };            // ciclos por negra
     static constexpr float times[] { 0.25f, 0.5f, 0.75f, 1, 1.5f, 2 };       // negras
-    const float beat = (float) (bpm / 60.0);
+    const float beat = (float) (bpm.load() / 60.0);
     p.blend = f (r.blend); p.sweep = f (r.sweep); p.glide = f (r.glide); p.voiceMode = i (r.voices);
     p.hDetune = f (r.hDetune); p.hPulse = f (r.hPulse); p.hSub = f (r.hSub); p.hChorus = f (r.hChorus); p.hPitch = f (r.hPitch); p.hMode = i (r.hMode);
     p.sFm = f (r.sFm); p.sTone = f (r.sTone); p.sReso = f (r.sReso); p.sDrive = f (r.sDrive); p.sMove = f (r.sMove); p.sPitch = f (r.sPitch); p.sMode = i (r.sMode);
@@ -104,7 +103,7 @@ void VacuumRiotProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer& mid
     MidiBuffer ui; uiMidi.removeNextBlockOfMessages (ui, n);
     for (const auto m : ui) midi.addEvent (m.getMessage(), m.samplePosition);
 
-    readPatch();
+    readPatch (engine.p);
     engine.updatePatch();
     const SpinLock::ScopedTryLockType sl (sampleLock);
     engine.setSample (sl.isLocked() ? sample.get() : nullptr);
@@ -240,9 +239,33 @@ void VacuumRiotProcessor::mutate()
     auto n = getPresetName();
     setName (n.endsWith ("*") ? n : n + " *", -1);
 }
+/** Toca una nota en un motor aparte y devuelve la ventana de 50 ms mas fuerte. */
+float VacuumRiotProcessor::audition() const
+{
+    vr::Engine e;
+    readPatch (e.p);
+    e.p.smpOn = false; e.p.gain = 1;
+    e.prepare (44100);
+    e.updatePatch();
+    e.noteOn (50, 0.85f);
+    double best = 0;
+    for (int w = 0; w < 7; ++w)
+    {
+        double sum = 0;
+        for (int i = 0; i < 2205; ++i) { float l = 0, rr = 0; e.process (l, rr); sum += 0.5 * (l * l + rr * rr); }
+        best = jmax (best, sum / 2205);
+    }
+    return Decibels::gainToDecibels ((float) std::sqrt (best));
+}
 void VacuumRiotProcessor::chaos()
 {
     pushHistory();
+    // Si el resultado queda demasiado flojo se descarta. Con bloques en LOCK puede no haber alternativa.
+    for (int attempt = 0; attempt < 6; ++attempt) { randomise(); if (audition() > -18.0f) break; }
+    setName ("Riot #" + String (rng.nextInt (9000) + 1000), -1);
+}
+void VacuumRiotProcessor::randomise()
+{
     for (auto& d : vr::paramDefs())
     {
         if (d.sec >= vr::numLockable || isLocked (d.sec)) continue;
@@ -254,7 +277,6 @@ void VacuumRiotProcessor::chaos()
         const float lo = p->convertTo0to1 (d.lo), hi = p->convertTo0to1 (d.hi);
         setParam (id, p->convertFrom0to1 (lo + rng.nextFloat() * (hi - lo)));
     }
-    setName ("Riot #" + String (rng.nextInt (9000) + 1000), -1);
 }
 
 //==============================================================================

@@ -61,7 +61,9 @@ public:
     std::atomic<int> activeVoices { 0 };
 
 private:
-    void readPatch();
+    void readPatch (vr::Patch&) const;
+    float audition() const;                          // nivel del sonido actual, en dB
+    void randomise();
     void handleMidi (const juce::MidiMessage&);
     std::vector<float> snapshot() const;
     void restore (const std::vector<float>&);
@@ -85,6 +87,6 @@ private:
     juce::MemoryBlock sampleFlac;
     std::vector<std::vector<float>> history;
     juce::Random rng;
-    double bpm = 120; int scopeDiv = 0, scopeW = 0;
+    std::atomic<double> bpm { 120 }; int scopeDiv = 0, scopeW = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VacuumRiotProcessor)
 };

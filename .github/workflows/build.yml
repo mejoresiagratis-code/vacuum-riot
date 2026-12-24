@@ -41,6 +41,14 @@ jobs:
             macOS)   pv/pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate "$P" ;;
             Windows) pv/pluginval.exe --strictness-level 8 --validate "$P" ;;
           esac
+      - name: auval (AU para Logic)
+        if: matrix.name == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/VacuumRiot_artefacts/Release/AU/Vacuum Riot.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 3
+          auval -v aumu Vrt1 Vcrt
       - name: Empaquetar
         run: |
           mkdir dist

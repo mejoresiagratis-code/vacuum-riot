@@ -27,7 +27,7 @@ struct Rig
 };
 static float rms (const AudioBuffer<float>& b, double a, double z, double sr) { return b.getRMSLevel (0, (int) (a * sr), (int) ((z - a) * sr)); }
 /** Sonoridad de corto plazo: la ventana de 50 ms mas fuerte (justa tambien para stabs). */
-static float loudest (const AudioBuffer<float>& b, double sr) { float m = 0; for (double t = 0; t < 1.1; t += 0.025) m = jmax (m, rms (b, t, t + 0.05, sr)); return Decibels::gainToDecibels (m); }
+static float loudest (const AudioBuffer<float>& b, double sr) { float m = 0; for (double t = 0; t < jmin (1.1, b.getNumSamples() / sr - 0.06); t += 0.025) m = jmax (m, rms (b, t, t + 0.05, sr)); return Decibels::gainToDecibels (m); }
 static bool finite (const AudioBuffer<float>& b) { for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) if (! std::isfinite (b.getSample (c, i))) return false; return true; }
 static auto on (int n, float v = 0.85f) { return MidiMessage::noteOn (1, n, v); }
 static auto off (int n) { return MidiMessage::noteOff (1, n); }
@@ -137,9 +137,11 @@ int main (int argc, char** argv)
         Rig r; auto val = [&] (const char* id) { return r.p.apvts.getRawParameterValue (id)->load(); };
         r.p.setLocked (vr::secHoover, true); const float h = val ("hDetune"), s = val ("sFm"); r.p.chaos();
         check (approximatelyEqual (val ("hDetune"), h) && ! approximatelyEqual (val ("sFm"), s), "LOCK protege el bloque"); r.p.undo(); check (std::abs (val ("sFm") - s) < 1e-4f, "UNDO");
-        r.p.setLocked (vr::secHoover, false); int quiet = 0; float mn = 9;
-        for (int i = 0; i < 40; ++i) { i % 2 ? r.p.mutate() : r.p.chaos(); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = rms (b, 0.02, 0.4, 48000); mn = jmin (mn, v); quiet += v < 0.03f || ! finite (b); }
-        check (quiet == 0, "40 sonidos generados, el mas flojo " + String (Decibels::gainToDecibels (mn), 1) + " dB");
+        r.p.setLocked (vr::secHoover, false); int quiet = 0; float mn = 9; double worst = 0;
+        for (int i = 0; i < 150; ++i) { const auto t0 = Time::getMillisecondCounterHiRes(); r.p.chaos(); worst = jmax (worst, Time::getMillisecondCounterHiRes() - t0); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = loudest (b, 48000); mn = jmin (mn, v); quiet += v < -20.0f || ! finite (b); }
+        check (quiet == 0, "150 sonidos generados, el mas flojo " + String (mn, 1) + " dB, generar tarda como mucho " + String (worst, 0) + " ms");
+        quiet = 0; for (int i = 0; i < 60; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
+        check (quiet == 0, "60 mutaciones audibles");
     }
     // 9. CPU en el peor caso
     {
