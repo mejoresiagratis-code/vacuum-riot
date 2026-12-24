@@ -2,22 +2,26 @@
 
 Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 32 presets, generador de variaciones, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
 
-## Obtener los binarios
+![Interfaz de Vacuum Riot](docs/interfaz.png)
 
-El flujo `.github/workflows/build.yml` compila, prueba y valida (pluginval) en Windows, macOS (Intel + Apple Silicon) y Linux. En GitHub: *Actions → build → Artifacts*.
+## Descargar
 
-Compilar a mano (CMake 3.22+ y Visual Studio 2022, Xcode o GCC):
+Instaladores en la [página de versiones](https://github.com/mejoresiagratis-code/vacuum-riot/releases/latest).
+
+- **Windows 10/11 (64 bits):** ejecuta el `.exe`. No lleva firma comercial: si SmartScreen avisa, *Más información → Ejecutar de todas formas*.
+- **macOS 10.13 o posterior (Intel y Apple Silicon):** abre el `.pkg`. No está notarizado: si macOS lo bloquea, *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*.
+- **Linux:** copia `VST3/Vacuum Riot.vst3` en `~/.vst3`.
+
+Después, vuelve a escanear los plugins en tu DAW.
+
+## Compilar
+
+CMake 3.22+ y Visual Studio 2022, Xcode o GCC:
 
     cmake -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
 
-| Sistema | Copiar `Vacuum Riot.vst3` en |
-|---|---|
-| Windows | `C:\Program Files\Common Files\VST3` |
-| macOS | `/Library/Audio/Plug-Ins/VST3` |
-| Linux | `~/.vst3` |
-
-En macOS, sin notarizar, hace falta: `xattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3/Vacuum Riot.vst3"`.
+Para publicar una versión: cambia `VERSION` en `CMakeLists.txt`, escribe `Installer/notas-X.Y.Z.md` y sube la etiqueta `vX.Y.Z`. El flujo compila, prueba, valida y publica.
 
 ## Cómo suena por dentro
 

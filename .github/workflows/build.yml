@@ -54,8 +54,46 @@ jobs:
           mkdir dist
           cp -R build/VacuumRiot_artefacts/Release/VST3 build/VacuumRiot_artefacts/Release/Standalone dist/
           [ -d build/VacuumRiot_artefacts/Release/AU ] && cp -R build/VacuumRiot_artefacts/Release/AU dist/
-          mkdir out
-          # tar conserva los permisos de ejecucion en macOS y Linux
-          if [ "${{ matrix.name }}" = Windows ]; then cp -R dist/* out/; else tar -czf "out/VacuumRiot-${{ matrix.name }}.tar.gz" -C dist .; fi
+      - name: Instalador Windows
+        if: matrix.name == 'Windows'
+        run: |
+          V=$(sed -n 's/^project(VacuumRiot VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$ISCC" ] || choco install innosetup -y --no-progress
+          MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=$V" "/DDist=$(cygpath -w "$PWD/dist")" "/O$(cygpath -w "$PWD/release")" Installer/windows.iss
+          MSYS_NO_PATHCONV=1 "release/VacuumRiot-$V-Windows-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          test -f "/c/Program Files/Common Files/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3"
+          test -f "/c/Program Files/Vacuum Riot/Vacuum Riot.exe"
+      - name: Instalador macOS
+        if: matrix.name == 'macOS'
+        run: |
+          V=$(sed -n 's/^project(VacuumRiot VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          mkdir -p release
+          Installer/macos.sh dist "$V" "release/VacuumRiot-$V-macOS.pkg"
+          sudo installer -pkg "release/VacuumRiot-$V-macOS.pkg" -target /
+          codesign --verify --deep "/Library/Audio/Plug-Ins/VST3/Vacuum Riot.vst3"
+          test -d "/Library/Audio/Plug-Ins/Components/Vacuum Riot.component"
+          test -d "/Applications/Vacuum Riot.app"
+      - name: Paquete Linux
+        if: matrix.name == 'Linux'
+        run: |
+          V=$(sed -n 's/^project(VacuumRiot VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          mkdir -p release && cp LICENSE dist/
+          tar -czf "release/VacuumRiot-$V-Linux.tar.gz" -C dist .
       - uses: actions/upload-artifact@v4
-        with: { name: 'VacuumRiot-${{ matrix.name }}', path: out }
+        with: { name: 'VacuumRiot-${{ matrix.name }}', path: release }
+
+  # Solo con una etiqueta vX.Y.Z y si los tres sistemas han pasado
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Vacuum Riot ${GITHUB_REF_NAME#v}" --notes-file "Installer/notas-${GITHUB_REF_NAME#v}.md"
