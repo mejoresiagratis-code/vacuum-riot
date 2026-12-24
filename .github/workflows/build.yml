@@ -1,0 +1,51 @@
+name: build
+on:
+  push: { branches: ['**'], tags: ['v*'] }
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, args: '-A x64' }
+          - { name: macOS, os: macos-latest, args: '-G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
+          - { name: Linux, os: ubuntu-latest, args: '-DCMAKE_BUILD_TYPE=Release' }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias Linux
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libasound2-dev libx11-dev libxinerama-dev libxext-dev libxrandr-dev libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+      - name: Compilar
+        run: |
+          cmake -B build "-DCMAKE_OSX_DEPLOYMENT_TARGET=10.13" $(echo '${{ matrix.args }}')
+          cmake --build build --config Release --parallel 4
+      - name: Pruebas
+        run: |
+          T=$(find build -type f \( -name VRTests -o -name VRTests.exe \) | head -1)
+          if [ "${{ matrix.name }}" = Linux ]; then xvfb-run -a "$T"; else "$T"; fi
+      - name: Firma local (macOS)
+        if: matrix.name == 'macOS'
+        run: find build/VacuumRiot_artefacts/Release -maxdepth 2 \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -exec codesign --force --deep -s - {} \;
+      - name: pluginval
+        run: |
+          curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_${{ matrix.name }}.zip"
+          unzip -q pv.zip -d pv
+          P="build/VacuumRiot_artefacts/Release/VST3/Vacuum Riot.vst3"
+          case "${{ matrix.name }}" in
+            Linux)   xvfb-run -a pv/pluginval --strictness-level 8 --validate "$P" ;;
+            macOS)   pv/pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate "$P" ;;
+            Windows) pv/pluginval.exe --strictness-level 8 --validate "$P" ;;
+          esac
+      - name: Empaquetar
+        run: |
+          mkdir dist
+          cp -R build/VacuumRiot_artefacts/Release/VST3 build/VacuumRiot_artefacts/Release/Standalone dist/
+          [ -d build/VacuumRiot_artefacts/Release/AU ] && cp -R build/VacuumRiot_artefacts/Release/AU dist/
+          tar -czf "VacuumRiot-${{ matrix.name }}.tar.gz" -C dist .
+      - uses: actions/upload-artifact@v4
+        with: { name: 'VacuumRiot-${{ matrix.name }}', path: 'VacuumRiot-*.tar.gz' }

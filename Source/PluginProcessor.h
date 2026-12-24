@@ -1,0 +1,90 @@
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "Engine.h"
+#include "Params.h"
+#include "Presets.h"
+
+class VacuumRiotProcessor final : public juce::AudioProcessor
+{
+public:
+    VacuumRiotProcessor();
+
+    void prepareToPlay (double, int) override;
+    void releaseResources() override {}
+    void reset() override;
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Vacuum Riot"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 6.0; }
+    int getNumPrograms() override { return 1; }      // el navegador de presets es propio
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Vacuum Riot"; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    //== Presets y generacion (hilo de mensajes)
+    void loadFactory (int index);
+    void stepPreset (int delta);
+    juce::String getPresetName() const;
+    int getPresetIndex() const;                      // -1 = usuario o generado
+    bool savePreset (const juce::File&);
+    bool loadPreset (const juce::File&);
+    void mutate();                                   // variacion cercana
+    void chaos();                                    // sonido nuevo dentro de margenes musicales
+    bool undo();
+    bool canUndo() const { return ! history.empty(); }
+    bool isLocked (int section) const;
+    void setLocked (int section, bool);
+
+    //== Audio importado
+    juce::String loadSample (const juce::File&);     // "" si va bien; si no, el motivo
+    void clearSample();
+    juce::String getSampleInfo() const;
+    std::vector<float> getSampleOverview (int points) const;
+
+    juce::AudioProcessorValueTreeState apvts;
+    juce::MidiKeyboardState keyboard;
+    juce::MidiMessageCollector uiMidi;
+    juce::AudioFormatManager formats;
+
+    //== Medidores para el editor
+    static constexpr int scopeSize = 2048;
+    std::array<std::atomic<float>, scopeSize> scopeH {}, scopeS {};
+    std::atomic<int> scopePos { 0 };
+    std::atomic<float> meterL { 0 }, meterR { 0 }, bendUi { 0 }, modUi { 0 };
+    std::atomic<int> activeVoices { 0 };
+
+private:
+    void readPatch();
+    void handleMidi (const juce::MidiMessage&);
+    std::vector<float> snapshot() const;
+    void restore (const std::vector<float>&);
+    void pushHistory();
+    void setParam (const juce::String& id, float realValue);
+    void setName (const juce::String&, int index);
+    void installSample (std::unique_ptr<vr::SampleData>, const juce::String& name, juce::MemoryBlock flac);
+    void sampleFromState (const juce::ValueTree&);
+    bool restoreTree (const juce::ValueTree&);
+
+    vr::Engine engine;
+    struct Raw { std::atomic<float> *blend, *sweep, *glide, *voices, *hDetune, *hPulse, *hSub, *hChorus, *hPitch, *hMode, *sFm, *sTone, *sReso, *sDrive, *sMove, *sRate, *sPitch, *sMode,
+                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend; } r {};
+    juce::Reverb reverb;
+    juce::SmoothedValue<float> reverbMix;
+    juce::AudioBuffer<float> wet;
+    juce::SpinLock sampleLock;                       // el audio solo hace tryLock
+    std::unique_ptr<vr::SampleData> sample;
+    mutable juce::CriticalSection infoLock;
+    juce::String sampleName, presetName; int presetIndex = 0; std::array<bool, vr::numLockable> locks {};
+    juce::MemoryBlock sampleFlac;
+    std::vector<std::vector<float>> history;
+    juce::Random rng;
+    double bpm = 120; int scopeDiv = 0, scopeW = 0;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VacuumRiotProcessor)
+};

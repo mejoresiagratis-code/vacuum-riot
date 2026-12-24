@@ -1,0 +1,126 @@
+#pragma once
+#include "PluginProcessor.h"
+
+namespace ui
+{
+const juce::Colour body { 0xffd8d6cc }, bodyDark { 0xffb9b6a9 }, ink { 0xff211e1b }, paper { 0xfff4f1e6 },
+                   orange { 0xffe6451c }, petrol { 0xff0c6a70 }, mustard { 0xfff0b310 }, glass { 0xff171513 };
+juce::Font label (float h);
+juce::Font logo (float h);
+
+struct Look final : juce::LookAndFeel_V4
+{
+    Look();
+    void drawRotarySlider (juce::Graphics&, int, int, int, int, float, float, float, juce::Slider&) override;
+    void drawLinearSlider (juce::Graphics&, int, int, int, int, float, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool, bool) override;
+    void drawComboBox (juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
+    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return label (16); }
+    juce::Font getPopupMenuFont() override { return label (17); }
+    juce::Font getLabelFont (juce::Label&) override { return label (16); }
+    juce::Font getSliderPopupFont (juce::Slider&) override { return label (16); }
+    juce::Rectangle<int> getTooltipBounds (const juce::String&, juce::Point<int>, juce::Rectangle<int>) override;
+    void drawTooltip (juce::Graphics&, const juce::String&, int, int) override;
+};
+
+class Knob final : public juce::Component
+{
+public:
+    Knob (juce::AudioProcessorValueTreeState&, const juce::String& id, const juce::String& text, juce::Colour arc, juce::Colour textCol, const juce::String& tip);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+    juce::Slider slider;
+private:
+    juce::String text; juce::Colour col;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att;
+};
+
+/** Selector de segmentos unido a un parametro de opciones. */
+class Segments final : public juce::Component
+{
+public:
+    Segments (juce::AudioProcessorValueTreeState&, const juce::String& id, juce::StringArray labels, juce::Colour on, const juce::StringArray& tips);
+    void resized() override;
+private:
+    juce::OwnedArray<juce::TextButton> buttons;
+    juce::ParameterAttachment att;
+};
+
+class Scope final : public juce::Component
+{
+public:
+    Scope (VacuumRiotProcessor& pr, bool hooverBus, juce::Colour c) : p (pr), hoover (hooverBus), col (c) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+private:
+    VacuumRiotProcessor& p; bool hoover; juce::Colour col;
+};
+class Meter final : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    float l = 0, r = 0;
+};
+class Wave final : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    std::vector<float> data; juce::String text; bool over = false, error = false;
+};
+struct Wheel final : juce::Slider
+{
+    void mouseUp (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) return; juce::Slider::mouseUp (e); if (spring) setValue (0, juce::sendNotificationSync); }
+    void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) { if (onMenu) onMenu(); } else juce::Slider::mouseDown (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Slider::mouseDrag (e); }
+    bool spring = false; std::function<void()> onMenu;
+};
+} // namespace ui
+
+class VacuumRiotEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
+{
+public:
+    explicit VacuumRiotEditor (VacuumRiotProcessor&);
+    ~VacuumRiotEditor() override;
+    void paint (juce::Graphics& g) override { g.fillAll (ui::bodyDark); }
+    void resized() override;
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int, int) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override { wave.over = true; wave.repaint(); }
+    void fileDragExit (const juce::StringArray&) override { wave.over = false; wave.repaint(); }
+
+    static constexpr int W = 1060, H = 764;
+private:
+    struct Content final : juce::Component { VacuumRiotEditor& e; explicit Content (VacuumRiotEditor& x) : e (x) {} void paint (juce::Graphics& g) override { e.paintPanel (g); } };
+    void paintPanel (juce::Graphics&);
+    void layout();
+    void timerCallback() override;
+    void refresh();
+    void showPresetMenu();
+    void saveDialog();
+    void loadDialog();
+    void sampleDialog();
+    void loadSampleFile (const juce::File&);
+    ui::Knob& knob (const char* id, const char* text, juce::Colour arc, juce::Colour textCol, const char* tip, int x, int y, int w, int h);
+    void button (juce::TextButton&, const char* tip, juce::Rectangle<int>);
+
+    VacuumRiotProcessor& proc;
+    ui::Look look;
+    Content content { *this };
+    juce::OwnedArray<ui::Knob> knobs;
+    ui::Scope scopeH, scopeS;
+    ui::Meter meter;
+    ui::Wave wave;
+    ui::Segments hMode, sMode, voices, smpMode, smpOn;
+    juce::ComboBox rate, dTime;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt;
+    juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
+                     smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" };
+    std::array<juce::TextButton, vr::numLockable> locks;
+    ui::Wheel bend, mod;
+    juce::MidiKeyboardComponent keys;
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::TooltipWindow tips { this, 600 };
+    juce::String lastSample; int messageTicks = 0;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VacuumRiotEditor)
+};

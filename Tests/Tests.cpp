@@ -1,0 +1,158 @@
+// Pruebas del motor sin DAW. Uso: VRTests [carpeta para WAV y capturas]
+#include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
+#include <juce_dsp/juce_dsp.h>
+#include <iostream>
+using namespace juce;
+
+static int fails = 0;
+static void check (bool ok, const String& what) { if (! ok) ++fails; std::cout << (ok ? "ok    " : "FALLO ") << what << std::endl; }
+
+struct Rig
+{
+    VacuumRiotProcessor p; double sr; int bs; AudioBuffer<float> out; int pos = 0;
+    Rig (double s = 48000, int b = 256) : sr (s), bs (b) { p.enableAllBuses(); p.setRateAndBufferSizeDetails (s, b); p.prepareToPlay (s, b); }
+    void set (const char* id, float v) { auto* q = p.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); }
+    AudioBuffer<float> run (double secs, std::vector<std::pair<double, MidiMessage>> ev)
+    {
+        const int n = (int) (secs * sr); AudioBuffer<float> o (2, n); o.clear();
+        for (int i = 0; i < n; i += bs)
+        {
+            const int len = jmin (bs, n - i); MidiBuffer m;
+            for (auto& [t, e] : ev) { const int s = (int) (t * sr); if (s >= i && s < i + len) m.addEvent (e, s - i); }
+            AudioBuffer<float> v (o.getArrayOfWritePointers(), 2, i, len); p.processBlock (v, m);
+        }
+        return o;
+    }
+};
+static float rms (const AudioBuffer<float>& b, double a, double z, double sr) { return b.getRMSLevel (0, (int) (a * sr), (int) ((z - a) * sr)); }
+/** Sonoridad de corto plazo: la ventana de 50 ms mas fuerte (justa tambien para stabs). */
+static float loudest (const AudioBuffer<float>& b, double sr) { float m = 0; for (double t = 0; t < 1.1; t += 0.025) m = jmax (m, rms (b, t, t + 0.05, sr)); return Decibels::gainToDecibels (m); }
+static bool finite (const AudioBuffer<float>& b) { for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) if (! std::isfinite (b.getSample (c, i))) return false; return true; }
+static auto on (int n, float v = 0.85f) { return MidiMessage::noteOn (1, n, v); }
+static auto off (int n) { return MidiMessage::noteOff (1, n); }
+static void wav (const File& f, const AudioBuffer<float>& b, double sr)
+{
+    f.deleteFile(); std::unique_ptr<OutputStream> os = f.createOutputStream(); WavAudioFormat w;
+    if (auto wr = w.createWriterFor (os, AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (24))) wr->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+/** Energia armonica frente a todo lo demas (aliasing) para una nota estable. */
+static float inharmonicDb (const AudioBuffer<float>& b, double f0, double sr)
+{
+    constexpr int order = 15, N = 1 << order; dsp::FFT fft (order); std::vector<float> d ((size_t) N * 2);
+    for (int i = 0; i < N; ++i) { const double x = 2 * MathConstants<double>::pi * i / (N - 1); d[(size_t) i] = b.getSample (0, (int) (0.5 * sr) + i) * (float) (0.35875 - 0.48829 * std::cos (x) + 0.14128 * std::cos (2 * x) - 0.01168 * std::cos (3 * x)); }
+    fft.performFrequencyOnlyForwardTransform (d.data());
+    double h = 0, o = 0; const double bin = sr / N;
+    for (int i = 20; i < N / 2; ++i) { const double k = i * bin / f0, dist = std::abs (k - std::round (k)) * f0 / bin; (dist < 6 ? h : o) += (double) d[(size_t) i] * d[(size_t) i]; }
+    return (float) (10 * std::log10 (o / h));
+}
+
+int main (int argc, char** argv)
+{
+    ScopedJuceInitialiser_GUI gui;
+    const File dir = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File();
+    if (argc > 1) dir.createDirectory();
+    const auto& all = vr::factoryPresets();
+
+    // 1. Todos los presets: suenan, no recortan, nivel coherente y vuelven al silencio
+    {
+        float lo = 99, hi = -99;
+        for (int i = 0; i < (int) all.size(); ++i)
+        {
+            Rig r; r.p.loadFactory (i);
+            const bool bass = String (all[(size_t) i].cat) == "BASS", hyb = String (all[(size_t) i].cat) != "SCREECH";
+            const int n = bass ? 33 : hyb ? 48 : 60;
+            auto b = r.run (3.0, { { 0.0, on (n) }, { 1.2, off (n) }, { 1.5, on (n + 3) }, { 2.2, off (n + 3) } });
+            const float pk = b.getMagnitude (0, b.getNumSamples()), db = loudest (b, 48000);
+            lo = jmin (lo, db); hi = jmax (hi, db);
+            std::cout << "      " << String (all[(size_t) i].name).paddedRight (' ', 24) << " nivel " << String (db, 1) << " dB  pico " << String (pk, 2) << std::endl;
+            if (! finite (b) || pk > 1.0f || db < -26) check (false, String ("preset ") + all[(size_t) i].name);
+            if (argc > 1) wav (dir.getChildFile (String (i + 1).paddedLeft ('0', 2) + " " + File::createLegalFileName (all[(size_t) i].name) + ".wav"), b, 48000);
+        }
+        check (hi - lo < 10, "dispersion de nivel entre presets " + String (hi - lo, 1) + " dB");
+    }
+    // 2. Silencio tras soltar y sin notas colgadas
+    { Rig r; r.set ("delay", 0); r.set ("reverb", 0); r.set ("release", 0.1f); r.run (0.5, { { 0, on (60) }, { 0.1, on (64) }, { 0.3, off (60) }, { 0.35, off (64) } }); auto b = r.run (1, {}); check (rms (b, 0.5, 1, 48000) < 1e-5f && r.p.activeVoices == 0, "silencio tras soltar"); }
+    // 3. Afinacion y modos de tono
+    {
+        auto f0 = [] (const AudioBuffer<float>& b, double t, double sr) { // autocorrelacion
+            const int s = (int) (t * sr), n = 4096; double best = 0; int bl = 0; double e = 0;
+            for (int i = 0; i < n; ++i) e += square ((double) b.getSample (0, s + i));
+            std::vector<double> c (1200); for (int l = 40; l < 1200; ++l) { double x = 0; for (int i = 0; i < n; ++i) x += (double) b.getSample (0, s + i) * b.getSample (0, s + i + l); c[(size_t) l] = x / e; best = jmax (best, c[(size_t) l]); }
+            for (int l = 41; l < 1199; ++l)
+                if (c[(size_t) l] > 0.93 * best && c[(size_t) l] >= c[(size_t) l - 1] && c[(size_t) l] >= c[(size_t) l + 1]) { bl = l; break; } return bl ? sr / bl : 0.0; };
+        auto mk = [&] (float blend, const char* pid, const char* mid, int mode) { Rig r; for (auto* z : { "hDetune", "hPulse", "hSub", "hChorus", "sMove", "sFm", "dist", "delay", "reverb", "sReso", "sDrive" }) r.set (z, 0); r.set ("blend", blend); r.set (pid, 0.5f); r.set (mid, (float) mode); r.set ("sweep", 0.5f); auto b = r.run (1.5, { { 0, on (69) } }); return std::pair { f0 (b, 0.04, 48000), f0 (b, 1.2, 48000) }; };
+        auto isNear = [] (double a, double b) { return std::abs (1200 * std::log2 (a / b)) < 20; };
+        auto a = mk (0, "hPitch", "hMode", 0); check (a.first > 500 && isNear (a.second, 440), "hoover DOWN " + String (a.first, 0) + " -> " + String (a.second, 1) + " Hz");
+        a = mk (0, "hPitch", "hMode", 1); check (a.first < 380 && isNear (a.second, 440), "hoover UP " + String (a.first, 0) + " -> " + String (a.second, 1) + " Hz");
+        a = mk (1, "sPitch", "sMode", 0); check (a.first > 500 && isNear (a.second, 440), "screech DOWN " + String (a.first, 0) + " -> " + String (a.second, 1) + " Hz");
+        a = mk (1, "sPitch", "sMode", 1); check (a.first < 380 && isNear (a.second, 440), "screech UP " + String (a.first, 0) + " -> " + String (a.second, 1) + " Hz");
+        Rig r; for (auto* z : { "hDetune", "hPulse", "hSub", "hChorus", "hPitch", "dist", "delay", "reverb", "blend" }) r.set (z, 0); r.set ("bend", 24);
+        auto b = r.run (1, { { 0, on (57) }, { 0.1, MidiMessage::pitchWheel (1, 16383) } }); check (isNear (f0 (b, 0.5, 48000), 880), "bend +24 st");
+    }
+    // 4. Aliasing con nota aguda
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {
+        Rig r (sr); for (auto* z : { "hDetune", "hPulse", "hSub", "hChorus", "hPitch", "dist", "delay", "reverb", "blend" }) r.set (z, 0); r.set ("sustain", 1);
+        auto b = r.run (1.6, { { 0, on (84) } }); const float d = inharmonicDb (b, 1046.502, sr);
+        Rig q (sr); for (auto* z : { "sMove", "sPitch", "dist", "delay", "reverb" }) q.set (z, 0); q.set ("blend", 1); q.set ("sFm", 0.5f); q.set ("sDrive", 0.7f); q.set ("sustain", 1);
+        auto c = q.run (1.6, { { 0, on (84) } }); const float e = inharmonicDb (c, 1046.502, sr);
+        check (d < -45 && e < -30, "aliasing C6 a " + String (sr) + ": hoover " + String (d, 1) + " dB, screech " + String (e, 1) + " dB");
+    }
+    // 5. Estabilidad: extremos aleatorios, frecuencias y bloques variados
+    {
+        Random rn (7); bool ok = true; float mx = 0;
+        for (double sr : { 22050.0, 44100.0, 192000.0 }) for (int k = 0; k < 8; ++k)
+        {
+            Rig r (sr, 1 + rn.nextInt (900)); for (auto& d : vr::paramDefs()) r.p.apvts.getParameter (d.id)->setValueNotifyingHost (rn.nextBool() ? (float) rn.nextInt (2) : rn.nextFloat());
+            r.set ("output", 6); std::vector<std::pair<double, MidiMessage>> ev; for (int j = 0; j < 40; ++j) { const int n = rn.nextInt (128); const double t = rn.nextDouble() * 0.5; ev.push_back ({ t, on (n, 1) }); if (j % 3) ev.push_back ({ t + 0.1, off (n) }); }
+            ev.push_back ({ 0.2, MidiMessage::controllerEvent (1, 1, 127) }); ev.push_back ({ 0.3, MidiMessage::channelPressureChange (1, 127) });
+            auto b = r.run (0.7, ev); ok = ok && finite (b); mx = jmax (mx, b.getMagnitude (0, b.getNumSamples()));
+        }
+        check (ok && mx <= 1.0f, "extremos aleatorios, pico " + String (mx, 3));
+    }
+    // 6. Legato: no reinicia; mono vuelve a la nota anterior
+    {
+        Rig r; r.set ("voices", 2); r.set ("decay", 0.15f); r.set ("sustain", 0); r.set ("delay", 0); r.set ("reverb", 0); auto b = r.run (1.4, { { 0, on (60) }, { 0.9, on (62) } });
+        Rig q; q.set ("voices", 1); q.set ("decay", 0.15f); q.set ("sustain", 0); q.set ("delay", 0); q.set ("reverb", 0); auto c = q.run (1.4, { { 0, on (60) }, { 0.9, on (62) } });
+        check (rms (b, 0.9, 1.1, 48000) < 0.01f && rms (c, 0.9, 1.1, 48000) > 0.02f, "legato no reinicia, mono si");
+    }
+    // 7. Muestra: importar, tono, guardar y recuperar estado
+    {
+        AudioBuffer<float> t (1, 44100); for (int i = 0; i < 44100; ++i) t.setSample (0, i, 0.5f * std::sin (2 * MathConstants<float>::pi * 440 * (float) i / 44100));
+        AudioBuffer<float> t2 (2, 44100); t2.copyFrom (0, 0, t, 0, 0, 44100); t2.copyFrom (1, 0, t, 0, 0, 44100);
+        const auto f = File::createTempFile ("wav"); wav (f, t2, 44100);
+        Rig r; r.set ("sustain", 0); r.set ("decay", 0.01f); r.set ("delay", 0); r.set ("reverb", 0); r.set ("hDetune", 0.123f);
+        check (r.p.loadSample (f).isEmpty(), "importar WAV"); r.p.setLocked (1, true);
+        auto b = r.run (0.9, { { 0, on (72) } }); int z = 0; for (int i = 9600; i < 19200; ++i) z += b.getSample (0, i) <= 0 && b.getSample (0, i + 1) > 0;
+        check (std::abs (z * 5 - 880) < 12, "muestra una octava arriba: " + String (z * 5) + " Hz");
+        MemoryBlock mb; r.p.getStateInformation (mb); Rig q; q.p.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (q.p.getSampleInfo() == r.p.getSampleInfo() && q.p.isLocked (1) && std::abs (q.p.apvts.getRawParameterValue ("hDetune")->load() - 0.123f) < 1e-4f, "estado completo guardado y recuperado");
+        auto c = q.run (0.9, { { 0, on (72) } }); check (rms (c, 0.3, 0.45, 48000) > 0.05f, "la muestra suena tras recuperar");
+        const char junk[] = "basura"; q.p.setStateInformation (junk, 6); check (q.p.getSampleInfo().isNotEmpty(), "estado corrupto ignorado");
+        f.replaceWithText ("no soy audio"); check (r.p.loadSample (f).isNotEmpty(), "archivo no valido rechazado"); f.deleteFile();
+    }
+    // 8. Generacion: respeta LOCK, deshace y siempre suena
+    {
+        Rig r; auto val = [&] (const char* id) { return r.p.apvts.getRawParameterValue (id)->load(); };
+        r.p.setLocked (vr::secHoover, true); const float h = val ("hDetune"), s = val ("sFm"); r.p.chaos();
+        check (approximatelyEqual (val ("hDetune"), h) && ! approximatelyEqual (val ("sFm"), s), "LOCK protege el bloque"); r.p.undo(); check (std::abs (val ("sFm") - s) < 1e-4f, "UNDO");
+        r.p.setLocked (vr::secHoover, false); int quiet = 0; float mn = 9;
+        for (int i = 0; i < 40; ++i) { i % 2 ? r.p.mutate() : r.p.chaos(); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = rms (b, 0.02, 0.4, 48000); mn = jmin (mn, v); quiet += v < 0.03f || ! finite (b); }
+        check (quiet == 0, "40 sonidos generados, el mas flojo " + String (Decibels::gainToDecibels (mn), 1) + " dB");
+    }
+    // 9. CPU en el peor caso
+    {
+        Rig r; r.set ("blend", 0.5f); r.set ("release", 3); std::vector<std::pair<double, MidiMessage>> ev; for (int i = 0; i < 8; ++i) ev.push_back ({ 0, on (40 + 5 * i) });
+        const auto t0 = Time::getMillisecondCounterHiRes(); r.run (5, ev); const double pc = (Time::getMillisecondCounterHiRes() - t0) / 50.0;
+        check (pc < 50, "CPU con 8 voces y ambos motores: " + String (pc, 1) + " % de un nucleo");
+    }
+    // 10. Editor
+    {
+        Rig r; r.p.loadFactory (20); std::unique_ptr<AudioProcessorEditor> e (r.p.createEditor()); r.run (0.6, { { 0, on (48) }, { 0, MidiMessage::controllerEvent (1, 1, 50) } });
+        const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); check (img.isValid(), "editor");
+        if (argc > 1) { const auto f = dir.getChildFile ("ui.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os); }
+    }
+    std::cout << (fails ? String (fails) + " FALLOS" : String ("TODO CORRECTO")) << std::endl;
+    return fails ? 1 : 0;
+}
