@@ -96,4 +96,8 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           (cd files && sha256sum * > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Vacuum Riot ${GITHUB_REF_NAME#v}" --notes-file "Installer/notas-${GITHUB_REF_NAME#v}.md"
+          # Si la version ya se creo desde la web, solo se adjuntan los archivos
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Vacuum Riot ${GITHUB_REF_NAME#v}" --notes-file "Installer/notas-${GITHUB_REF_NAME#v}.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" files/* --clobber
