@@ -10,5 +10,11 @@ ditto "$DIST/Standalone/Vacuum Riot.app" "$ROOT/Applications/Vacuum Riot.app"
 # Sin esto macOS podria "reubicar" el plugin sobre otra copia existente
 PLIST=$(mktemp -d)/components.plist
 pkgbuild --analyze --root "$ROOT" "$PLIST"
-for i in 0 1 2; do /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$PLIST"; done
+# Solo las aplicaciones traen esta clave; los plugins no.
+for i in 0 1 2; do
+  if /usr/libexec/PlistBuddy -c "Print :$i:BundleIsRelocatable" "$PLIST" >/dev/null 2>&1; then
+    /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$PLIST"
+  fi
+done
+plutil -p "$PLIST"
 pkgbuild --root "$ROOT" --component-plist "$PLIST" --identifier com.vacuumriot.pkg --version "$VERSION" --install-location / "$OUT"
