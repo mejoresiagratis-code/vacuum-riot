@@ -1,6 +1,6 @@
 # Vacuum Riot
 
-Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 32 presets, generador de variaciones, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
+Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 32 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
 
 ![Interfaz de Vacuum Riot](docs/interfaz.png)
 
@@ -47,13 +47,21 @@ Voces y distorsión trabajan a 2× (hasta 96 kHz) con saturación ADAA.
 | CC74 | Desplaza TONE |
 | CC64 | Sustain |
 
+## Riff
+
+En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 16 pasos transportada a esa nota, sincronizada con el DAW.
+
+- Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa y SLIDE liga con el siguiente.
+- RIFFS ofrece 10 frases de fábrica y NEW RIFF inventa otra sin tocar el sonido.
+- DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí.
+
 ## Generador
 
 NEW RIOT crea un sonido nuevo dentro de márgenes musicales; MUTATE varía el actual. LOCK protege un bloque y UNDO vuelve atrás (50 pasos).
 
 ## Código
 
-`Source/Dsp.h` bloques DSP · `Source/Engine.h` voces y motor · `Source/Params.h` parámetros y márgenes del generador · `Source/Presets.h` presets · `Tests/Tests.cpp` pruebas (`VRTests carpeta` exporta un WAV por preset).
+`Source/Dsp.h` bloques DSP · `Source/Engine.h` voces y motor · `Source/Riff.h` secuenciador · `Source/Params.h` parámetros y márgenes del generador · `Source/Presets.h` presets · `Tests/Tests.cpp` pruebas (`VRTests carpeta` exporta un WAV por preset).
 
 ## Licencia
 

@@ -12,9 +12,10 @@ VacuumRiotProcessor::VacuumRiotProcessor()
     VR_P(blend) VR_P(sweep) VR_P(glide) VR_P(voices) VR_P(hDetune) VR_P(hPulse) VR_P(hSub) VR_P(hChorus) VR_P(hPitch) VR_P(hMode)
     VR_P(sFm) VR_P(sTone) VR_P(sReso) VR_P(sDrive) VR_P(sMove) VR_P(sRate) VR_P(sPitch) VR_P(sMode)
     VR_P(attack) VR_P(decay) VR_P(sustain) VR_P(release) VR_P(dist) VR_P(delay) VR_P(dTime) VR_P(reverb) VR_P(output)
-    VR_P(smpOn) VR_P(smpVol) VR_P(smpA) VR_P(smpD) VR_P(smpS) VR_P(smpR) VR_P(smpDrive) VR_P(smpSweep) VR_P(smpMode) VR_P(smpTime) VR_P(bend)
+    VR_P(smpOn) VR_P(smpVol) VR_P(smpA) VR_P(smpD) VR_P(smpS) VR_P(smpR) VR_P(smpDrive) VR_P(smpSweep) VR_P(smpMode) VR_P(smpTime) VR_P(bend) VR_P(riffOn) VR_P(riffRate) VR_P(riffLen) VR_P(riffGate)
     #undef VR_P
     uiMidi.reset (44100);
+    riff.set (vr::parseRiff (vr::factoryRiffs()[2].notes));
     loadFactory (0);
     history.clear();
 }
@@ -40,6 +41,7 @@ void VacuumRiotProcessor::prepareToPlay (double sr, int block)
 void VacuumRiotProcessor::reset()
 {
     engine.reset();
+    riff.clear();
     reverb.reset();
     meterL = meterR = 0;
 }
@@ -67,20 +69,24 @@ void VacuumRiotProcessor::readPatch (vr::Patch& p) const
 
 void VacuumRiotProcessor::handleMidi (const MidiMessage& m)
 {
-    if (m.isNoteOn())                 engine.noteOn (m.getNoteNumber(), m.getFloatVelocity());
-    else if (m.isNoteOff())           engine.noteOff (m.getNoteNumber());
+    if (m.isNoteOn())
+    {
+        lastKey = m.getNoteNumber();
+        riffWasOn ? riff.keyOn (m.getNoteNumber(), m.getFloatVelocity()) : engine.noteOn (m.getNoteNumber(), m.getFloatVelocity());
+    }
+    else if (m.isNoteOff())           riffWasOn ? riff.keyOff (m.getNoteNumber()) : engine.noteOff (m.getNoteNumber());
     else if (m.isPitchWheel())        { engine.bendNorm = jlimit (-1.0f, 1.0f, (float) (m.getPitchWheelValue() - 8192) / 8191.0f); bendUi = engine.bendNorm; }
     else if (m.isChannelPressure())   engine.pressure = (float) m.getChannelPressureValue() / 127.0f;
     else if (m.isAftertouch())        engine.polyPressure (m.getNoteNumber(), (float) m.getAfterTouchValue() / 127.0f);
-    else if (m.isAllSoundOff())       engine.reset();
-    else if (m.isAllNotesOff())       engine.allOff();
+    else if (m.isAllSoundOff())       { riff.clear(); engine.reset(); }
+    else if (m.isAllNotesOff())       { riff.clear(); engine.allOff(); }
     else if (m.isController())
     {
         const float v = (float) m.getControllerValue() / 127.0f;
         switch (m.getControllerNumber())
         {
             case 1:   engine.mod = v; modUi = v; break;
-            case 64:  engine.setPedal (v >= 0.5f); break;
+            case 64:  if (! riffWasOn) engine.setPedal (v >= 0.5f); break;
             case 74:  engine.cc74 = 2.0f * v - 1.0f; break;
             case 121: engine.mod = engine.pressure = engine.cc74 = engine.bendNorm = 0; engine.setPedal (false); modUi = 0; bendUi = 0; break;
             default: break;
@@ -95,15 +101,30 @@ void VacuumRiotProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer& mid
     buf.clear();
     if (n == 0) return;
 
+    double ppq = -1;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
+        {
             if (auto b = pos->getBpm(); b && *b > 1.0) bpm = *b;
+            if (auto q = pos->getPpqPosition(); q && pos->getIsPlaying()) ppq = jmax (0.0, *q);
+        }
 
     keyboard.processNextMidiBuffer (midi, 0, n, true);
     MidiBuffer ui; uiMidi.removeNextBlockOfMessages (ui, n);
     for (const auto m : ui) midi.addEvent (m.getMessage(), m.samplePosition);
 
     readPatch (engine.p);
+    const bool riffOn = r.riffOn->load() > 0.5f;
+    if (riffOn != riffWasOn) { riffWasOn = riffOn; riff.clear(); engine.allOff(); }
+    const float userGlide = engine.p.glide;
+    const int riffLen = jlimit (1, vr::kSteps, roundToInt (r.riffLen->load())); const float riffGate = r.riffGate->load();
+    if (riffOn)
+    {
+        static constexpr double perBeat[] { 1, 2, 3, 4, 6, 8 };
+        riff.sync (ppq, perBeat[jlimit (0, 5, roundToInt (r.riffRate->load()))], bpm.load() / 60.0 / getSampleRate());
+        engine.p.voiceMode = 2;                      // una voz: solo ligan los pasos con slide
+        engine.p.glide = riffSlide ? jmax (0.06f, userGlide) : 0.0f;
+    }
     engine.updatePatch();
     const SpinLock::ScopedTryLockType sl (sampleLock);
     engine.setSample (sl.isLocked() ? sample.get() : nullptr);
@@ -123,6 +144,12 @@ void VacuumRiotProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer& mid
         for (int i = 0; i < len; ++i)
         {
             for (; it != midi.end() && (*it).samplePosition <= start + i; ++it) handleMidi ((*it).getMessage());
+            if (riffOn)
+            {
+                const bool was = riffSlide;
+                riff.tick (engine, riffLen, riffGate, riffSlide);
+                if (was != riffSlide) engine.p.glide = riffSlide ? jmax (0.06f, userGlide) : 0.0f;
+            }
             float l = 0, rr = 0;
             engine.process (l, rr);
             wl[i] = l; wr[i] = rr;
@@ -171,16 +198,17 @@ void VacuumRiotProcessor::setParam (const String& id, float v)
         p->beginChangeGesture(); p->setValueNotifyingHost (nv); p->endChangeGesture();
     }
 }
-std::vector<float> VacuumRiotProcessor::snapshot() const
+VacuumRiotProcessor::Snapshot VacuumRiotProcessor::snapshot() const
 {
-    std::vector<float> s;
-    for (auto& d : vr::paramDefs()) s.push_back (apvts.getRawParameterValue (d.id)->load());
+    Snapshot s; s.riff = riff.get();
+    for (auto& d : vr::paramDefs()) s.values.push_back (apvts.getRawParameterValue (d.id)->load());
     return s;
 }
-void VacuumRiotProcessor::restore (const std::vector<float>& s)
+void VacuumRiotProcessor::restore (const Snapshot& s)
 {
+    riff.set (s.riff);
     size_t i = 0;
-    for (auto& d : vr::paramDefs()) setParam (d.id, s[i++]);
+    for (auto& d : vr::paramDefs()) setParam (d.id, s.values[i++]);
 }
 void VacuumRiotProcessor::pushHistory()
 {
@@ -209,8 +237,8 @@ void VacuumRiotProcessor::loadFactory (int index)
     const auto& pr = all[(size_t) index];
     for (auto& d : vr::paramDefs())
     {
-        // Un preset no toca la salida, el rango de bend ni la muestra cargada.
-        if (d.sec == vr::secSample || String (d.id) == "output" || String (d.id) == "bend") continue;
+        // Un preset de fabrica no toca la salida, el rango de bend, la muestra ni el riff.
+        if (d.sec == vr::secSample || d.sec == vr::secRiff || String (d.id) == "output" || String (d.id) == "bend") continue;
         float v = d.def;
         for (auto& [id, x] : pr.v) if (String (id) == d.id) v = x;
         setParam (d.id, v);
@@ -278,6 +306,60 @@ void VacuumRiotProcessor::randomise()
         setParam (id, p->convertFrom0to1 (lo + rng.nextFloat() * (hi - lo)));
     }
 }
+
+//==============================================================================
+void VacuumRiotProcessor::loadRiff (int i)
+{
+    if (! isPositiveAndBelow (i, (int) vr::factoryRiffs().size())) return;
+    pushHistory();
+    const auto& f = vr::factoryRiffs()[(size_t) i];
+    riff.set (vr::parseRiff (f.notes)); setParam ("riffLen", (float) f.length);
+}
+void VacuumRiotProcessor::editStep (int i, vr::Step s) { riff.steps[(size_t) i] = s.pack(); }
+void VacuumRiotProcessor::newRiff()
+{
+    pushHistory();
+    // Motivo de 4 u 8 pasos que se repite con cambios: suena a frase, no a azar.
+    static constexpr int scales[][6] { { 0, 3, 5, 7, 10, 12 }, { 0, 1, 3, 7, 8, 12 }, { 0, 3, 6, 7, 10, 12 }, { 0, 0, 7, 12, 12, 10 } };
+    const auto& scale = scales[rng.nextInt (4)];
+    const int motif = rng.nextBool() ? 4 : 8; const float density = 0.55f + 0.4f * rng.nextFloat(), slides = 0.3f * rng.nextFloat();
+    auto make = [&] (int i)
+    {
+        vr::Step s; const bool beat = i % 4 == 0;
+        s.on = beat ? rng.nextFloat() < 0.85f : rng.nextFloat() < density;
+        s.semi = rng.nextFloat() < (beat ? 0.75f : 0.4f) ? 0 : scale[rng.nextInt (6)] - (rng.nextFloat() < 0.12f ? 12 : 0);
+        s.accent = rng.nextFloat() < (beat ? 0.6f : 0.15f); s.slide = s.on && rng.nextFloat() < slides;
+        return s;
+    };
+    vr::Riff n;
+    for (int i = 0; i < vr::kSteps; ++i) n[(size_t) i] = i < motif || rng.nextFloat() < (i >= 12 ? 0.6f : 0.15f) ? make (i) : n[(size_t) (i % motif)];
+    n[0].on = true; n[0].semi = 0;
+    riff.set (n);
+}
+File VacuumRiotProcessor::writeRiffMidi() const
+{
+    static constexpr double perBeat[] { 1, 2, 3, 4, 6, 8 };
+    const auto s = riff.get(); constexpr int tpq = 960;
+    const int len = jlimit (1, vr::kSteps, roundToInt (r.riffLen->load()));
+    const double t = tpq / perBeat[jlimit (0, 5, roundToInt (r.riffRate->load()))], gate = r.riffGate->load();
+    MidiMessageSequence q; const int root = lastKey;
+    for (int i = 0; i < len; ++i)
+    {
+        const auto& a = s[(size_t) i]; if (! a.on) continue;
+        const int n = jlimit (0, 127, root + a.semi); const auto& nx = s[(size_t) ((i + 1) % len)];
+        const bool tie = a.slide && nx.on && i + 1 < len;
+        // Las ligadas se solapan un poco; si repite la misma nota no puede solaparse.
+        const double off = t * (i + (tie ? (nx.semi == a.semi ? 1.0 : 1.1) : jmin (gate, 0.98)));
+        q.addEvent (MidiMessage::noteOn (1, n, (uint8) (a.accent ? 120 : 84)), t * i); q.addEvent (MidiMessage::noteOff (1, n), off);
+    }
+    q.updateMatchedPairs();
+    q.addEvent (MidiMessage::endOfTrack(), jmax (t * len, q.getEndTime()));
+    MidiFile f; f.setTicksPerQuarterNote (tpq); f.addTrack (q);
+    const auto out = File::getSpecialLocation (File::tempDirectory).getChildFile ("Vacuum Riot riff.mid");
+    out.deleteFile(); FileOutputStream os (out);
+    return os.openedOk() && f.writeTo (os) ? out : File();
+}
+File VacuumRiotProcessor::presetFolder() { return File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Vacuum Riot Presets"); }
 
 //==============================================================================
 String VacuumRiotProcessor::loadSample (const File& f)
@@ -348,6 +430,8 @@ void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
     t.setProperty ("presetIndex", presetIndex, nullptr);
     int bits = 0; for (size_t i = 0; i < locks.size(); ++i) bits |= (int) locks[i] << i;
     t.setProperty ("locks", bits, nullptr);
+    StringArray st; for (auto& x : riff.steps) st.add (String (x.load()));
+    t.setProperty ("riff", st.joinIntoString (" "), nullptr);
     t.removeProperty ("sampleData", nullptr); t.removeProperty ("sampleName", nullptr);
     if (sample != nullptr) { t.setProperty ("sampleName", sampleName, nullptr); t.setProperty ("sampleData", var (sampleFlac), nullptr); }
     MemoryOutputStream os (dest, false);
@@ -374,6 +458,8 @@ bool VacuumRiotProcessor::restoreTree (const ValueTree& t)
     sampleFromState (t);
     setName (t.getProperty ("presetName", "User").toString(), (int) t.getProperty ("presetIndex", -1));
     const int bits = t.getProperty ("locks", 0);
+    const auto st = StringArray::fromTokens (t["riff"].toString(), " ", "");
+    if (st.size() == vr::kSteps) for (int i = 0; i < vr::kSteps; ++i) riff.steps[(size_t) i] = vr::Step::unpack (st[i].getIntValue()).pack();
     for (int i = 0; i < vr::numLockable; ++i) setLocked (i, (bits >> i & 1) != 0);
     auto c = t.createCopy();
     c.removeProperty ("sampleData", nullptr);

@@ -3,8 +3,8 @@
 
 namespace vr
 {
-enum Section { secHoover, secScreech, secMotion, secEnv, secFx, secSample, secNone, numLockable = 5 };
-enum Unit { uPercent, uSeconds, uDb, uSemis, uCount };
+enum Section { secHoover, secScreech, secMotion, secEnv, secFx, secSample, secRiff, secNone, numLockable = 5 };
+enum Unit { uPercent, uSeconds, uDb, uSemis, uSteps, uCount };
 
 struct ParamDef
 {
@@ -59,6 +59,10 @@ inline const std::vector<ParamDef>& paramDefs()
         { "smpSweep","Sample Pitch Sweep",secSample, uSemis, 0, 24, 12, 0, 0, 24 },
         { "smpMode", "Sample Pitch Mode",secSample,  uCount, 0, 2, 1, 0, 0, 2, { "DOWN", "OFF", "UP" } },
         { "smpTime", "Sample Sweep Time",secSample,  uSeconds, 0.02f, 2.0f, 0.3f, 0.35f, 0, 1 },
+        { "riffOn",  "Riff On",          secRiff,    uCount, 0, 1, 0, 0, 0, 1, { "OFF", "ON" } },
+        { "riffRate","Riff Rate",        secRiff,    uCount, 0, 5, 3, 0, 0, 5, { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" } },
+        { "riffLen", "Riff Length",      secRiff,    uSteps, 1, 16, 16, 0, 1, 16 },
+        { "riffGate","Riff Gate",        secRiff,    uPercent, 0.05f, 1, 0.6f, 0, 0.1f, 1 },
         { "bend",    "Bend Range",       secNone,    uSemis, 1, 24, 12, 0, 1, 24 },
     };
     return d;
@@ -66,7 +70,7 @@ inline const std::vector<ParamDef>& paramDefs()
 
 inline juce::NormalisableRange<float> rangeOf (const ParamDef& p)
 {
-    juce::NormalisableRange<float> r (p.min, p.max, p.unit == uSemis ? 1.0f : 0.0f);
+    juce::NormalisableRange<float> r (p.min, p.max, p.unit == uSemis || p.unit == uSteps ? 1.0f : 0.0f);
     if (p.mid > p.min) r.setSkewForCentre (p.mid);
     return r;
 }
@@ -87,6 +91,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
                 case uSeconds: return v < 1 ? juce::String (juce::roundToInt (v * 1000)) + " ms" : juce::String (v, 2) + " s";
                 case uDb:      return v <= -47.9f ? juce::String ("-inf dB") : juce::String (v, 1) + " dB";
                 case uSemis:   return juce::String (juce::roundToInt (v)) + " st";
+                case uSteps:   return juce::String (juce::roundToInt (v));
                 case uCount:
                 default:       return juce::String (v, 2);
             }

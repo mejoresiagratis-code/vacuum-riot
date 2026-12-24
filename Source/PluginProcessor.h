@@ -3,11 +3,13 @@
 #include "Engine.h"
 #include "Params.h"
 #include "Presets.h"
+#include "Riff.h"
 
 class VacuumRiotProcessor final : public juce::AudioProcessor
 {
 public:
     VacuumRiotProcessor();
+    static juce::File presetFolder();
 
     void prepareToPlay (double, int) override;
     void releaseResources() override {}
@@ -48,6 +50,15 @@ public:
     juce::String getSampleInfo() const;
     std::vector<float> getSampleOverview (int points) const;
 
+    //== Riff
+    vr::RiffPlayer riff;
+    void loadRiff (int index);
+    void newRiff();
+    void editStep (int index, vr::Step);
+    void beginRiffEdit() { pushHistory(); }
+    juce::File writeRiffMidi() const;                // archivo temporal para arrastrar al DAW
+    std::atomic<int> lastKey { 36 }, uiTab { 0 };
+
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboard;
     juce::MidiMessageCollector uiMidi;
@@ -61,12 +72,13 @@ public:
     std::atomic<int> activeVoices { 0 };
 
 private:
+    struct Snapshot { std::vector<float> values; vr::Riff riff; };
     void readPatch (vr::Patch&) const;
     float audition() const;                          // nivel del sonido actual, en dB
     void randomise();
     void handleMidi (const juce::MidiMessage&);
-    std::vector<float> snapshot() const;
-    void restore (const std::vector<float>&);
+    Snapshot snapshot() const;
+    void restore (const Snapshot&);
     void pushHistory();
     void setParam (const juce::String& id, float realValue);
     void setName (const juce::String&, int index);
@@ -76,7 +88,7 @@ private:
 
     vr::Engine engine;
     struct Raw { std::atomic<float> *blend, *sweep, *glide, *voices, *hDetune, *hPulse, *hSub, *hChorus, *hPitch, *hMode, *sFm, *sTone, *sReso, *sDrive, *sMove, *sRate, *sPitch, *sMode,
-                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend; } r {};
+                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend, *riffOn, *riffRate, *riffLen, *riffGate; } r {};
     juce::Reverb reverb;
     juce::SmoothedValue<float> reverbMix;
     juce::AudioBuffer<float> wet;
@@ -85,8 +97,8 @@ private:
     mutable juce::CriticalSection infoLock;
     juce::String sampleName, presetName; int presetIndex = 0; std::array<bool, vr::numLockable> locks {};
     juce::MemoryBlock sampleFlac;
-    std::vector<std::vector<float>> history;
+    std::vector<Snapshot> history;
     juce::Random rng;
-    std::atomic<double> bpm { 120 }; int scopeDiv = 0, scopeW = 0;
+    std::atomic<double> bpm { 120 }; int scopeDiv = 0, scopeW = 0; bool riffWasOn = false, riffSlide = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VacuumRiotProcessor)
 };

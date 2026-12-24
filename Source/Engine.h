@@ -225,7 +225,7 @@ public:
     void reset()
     {
         for (auto& v : voices) v.kill();
-        stackN = 0; pedal = false; chorus.clear(); delay.clear(); dec.reset(); dcL.z = dcR.z = 0; distL.reset(); distR.reset();
+        stackN = 0; pedal = false; chorus.clear(); delay.clear(); dec.reset(); dcL.z = dcR.z = 0; for (auto* a : { &distL, &distR }) { a->x1 = 0.18 * p.dist; a->f1 = AdaaTanh::F (a->x1); }
         sBlend.snap (p.blend); sDist.snap (p.dist); sChorus.snap (p.hChorus); sGain.snap (p.gain); sDelay.snap (p.delay); sVol.snap (p.smpVol); sBend.snap (0);
         mod = pressure = cc74 = bendNorm = 0; last = -1;
     }
@@ -295,7 +295,8 @@ public:
             float l = 0.48f * (gh * hl + 0.62f * gs * sc), r = 0.48f * (gh * hr + 0.62f * gs * sc);
             // Distorsion global: mezcla progresiva, con ganancia compensada y algo de asimetria.
             const float drive = std::exp2 (0.5f + 4.8f * ds), comp = 0.62f / std::sqrt (std::sqrt (drive)), wet = std::min (1.0f, 3.0f * ds), asym = 0.18f * ds;
-            const float wl = distL (drive * l + asym), wr = distR (drive * r + asym);
+            const float rest = std::tanh (asym);     // sin entrada, la salida es cero exacto
+            const float wl = distL (drive * l + asym) - rest, wr = distR (drive * r + asym) - rest;
             l = lerp (l, comp * wl, wet); r = lerp (r, comp * wr, wet);
             l = dcL.hp (l); r = dcR.hp (r);
             if (os == 2) dec.push (l, r); else { L = l; R = r; }

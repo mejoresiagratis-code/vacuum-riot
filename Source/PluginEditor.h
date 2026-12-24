@@ -68,6 +68,28 @@ public:
     void paint (juce::Graphics&) override;
     std::vector<float> data; juce::String text; bool over = false, error = false;
 };
+/** Rejilla de 16 pasos: arrastrar = tono, clic = activar, filas inferiores = acento y slide. */
+class StepGrid final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit StepGrid (VacuumRiotProcessor& pr) : p (pr) { setTitle ("Riff steps"); }
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    static constexpr int rowH = 17;
+private:
+    int stepAt (int x) const { return juce::jlimit (0, vr::kSteps - 1, x * vr::kSteps / juce::jmax (1, getWidth())); }
+    VacuumRiotProcessor& p; int cur = -1; bool dragged = false; vr::Step start;
+};
+/** Se arrastra a una pista del DAW. */
+struct MidiDrag final : juce::TextButton
+{
+    MidiDrag() : juce::TextButton ("DRAG MIDI") {}
+    void mouseDrag (const juce::MouseEvent& e) override { if (! busy && e.getDistanceFromDragStart() > 6 && onDrag) { busy = true; onDrag(); } }
+    void mouseUp (const juce::MouseEvent& e) override { busy = false; juce::TextButton::mouseUp (e); }
+    std::function<void()> onDrag; bool busy = false;
+};
 struct Wheel final : juce::Slider
 {
     void mouseUp (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) return; juce::Slider::mouseUp (e); if (spring) setValue (0, juce::sendNotificationSync); }
@@ -97,6 +119,8 @@ private:
     void timerCallback() override;
     void refresh();
     void showPresetMenu();
+    void showRiffMenu();
+    void showTab (int);
     void saveDialog();
     void loadDialog();
     void sampleDialog();
@@ -111,11 +135,14 @@ private:
     ui::Scope scopeH, scopeS;
     ui::Meter meter;
     ui::Wave wave;
-    ui::Segments hMode, sMode, voices, smpMode, smpOn;
-    juce::ComboBox rate, dTime;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt;
+    ui::Segments hMode, sMode, voices, smpMode, smpOn, riffOn;
+    ui::StepGrid grid;
+    ui::MidiDrag midiDrag;
+    juce::ComboBox rate, dTime, riffRate;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt;
     juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
-                     smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" };
+                     smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" };
+    std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles;
     std::array<juce::TextButton, vr::numLockable> locks;
     ui::Wheel bend, mod;
     juce::MidiKeyboardComponent keys;

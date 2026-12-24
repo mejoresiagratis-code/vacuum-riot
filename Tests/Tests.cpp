@@ -73,6 +73,7 @@ int main (int argc, char** argv)
     }
     // 2. Silencio tras soltar y sin notas colgadas
     { Rig r; r.set ("delay", 0); r.set ("reverb", 0); r.set ("release", 0.1f); r.run (0.5, { { 0, on (60) }, { 0.1, on (64) }, { 0.3, off (60) }, { 0.35, off (64) } }); auto b = r.run (1, {}); check (rms (b, 0.5, 1, 48000) < 1e-5f && r.p.activeVoices == 0, "silencio tras soltar"); }
+    { Rig r; r.set ("dist", 1); r.p.reset(); auto b = r.run (0.3, {}); check (b.getMagnitude (0, b.getNumSamples()) < 1e-4f, "sin clic al arrancar, pico " + String (b.getMagnitude (0, b.getNumSamples()), 6)); }
     // 3. Afinacion y modos de tono
     {
         auto f0 = [] (const AudioBuffer<float>& b, double t, double sr) { // autocorrelacion
@@ -143,6 +144,45 @@ int main (int argc, char** argv)
         quiet = 0; for (int i = 0; i < 60; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
         check (quiet == 0, "60 mutaciones audibles");
     }
+    // 8b. Riff
+    {
+        struct Head final : AudioPlayHead { double ppq = 0, bpm = 120; bool play = true; Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setPpqPosition (ppq); i.setIsPlaying (play); return i; } };
+        auto prep = [] (Rig& r) { for (auto* z : { "hDetune", "hPitch", "hSub", "hPulse", "hChorus", "delay", "reverb", "dist", "blend" }) r.set (z, 0); r.set ("sustain", 1); r.set ("release", 0.005f); r.set ("attack", 0.001f); r.set ("riffOn", 1); r.set ("riffGate", 0.5f); };
+        // 1/16 a 120 bpm = 125 ms por paso
+        Rig r; prep (r); r.p.riff.set (vr::parseRiff ("0 . 0 0~ 0 . . .")); r.set ("riffLen", 8);
+        auto b = r.run (2.2, { { 0.05, on (57) }, { 1.6, off (57) } });
+        auto lv = [&] (double step) { return rms (b, 0.05 + 0.125 * step + 0.01, 0.05 + 0.125 * step + 0.05, 48000); };
+        check (lv (0) > 0.02f && lv (0.55) < 1e-3f && lv (1) < 1e-3f && lv (2) > 0.02f && lv (3.55) > 0.02f && lv (5) < 1e-3f && lv (8) > 0.02f, "riff: pasos, silencios, slide y longitud");
+        check (rms (b, 1.8, 2.2, 48000) < 1e-4f, "riff: calla al soltar");
+        // Con transporte: la rejilla la marca el host aunque la tecla entre tarde (paso 0 pasado de la mitad)
+        Rig q; prep (q); Head h; q.p.setPlayHead (&h); q.p.riff.set (vr::parseRiff ("0 0 0 0")); q.set ("riffLen", 4);
+        AudioBuffer<float> o (2, 48000); bool first = true;
+        for (int i = 0; i + 256 <= 48000; i += 256) { MidiBuffer m; if (first && i >= 4096) { m.addEvent (on (57), 0); first = false; } h.ppq = 4 + i / 48000.0 * 2; AudioBuffer<float> v (o.getArrayOfWritePointers(), 2, i, 256); q.p.processBlock (v, m); }
+        int s0 = 0; while (s0 < 47000 && std::abs (o.getSample (0, s0)) < 0.01f) ++s0;
+        check (std::abs (s0 - 6000) < 120, "riff: sincronizado con el host, entra en la muestra " + String (s0) + " (rejilla 6000)");
+        q.p.setPlayHead (nullptr);
+        MemoryBlock mb; r.p.getStateInformation (mb); Rig z; z.p.setStateInformation (mb.getData(), (int) mb.getSize());
+        bool same = true; for (int i = 0; i < vr::kSteps; ++i) same = same && z.p.riff.steps[(size_t) i] == r.p.riff.steps[(size_t) i]; check (same, "riff guardado en el proyecto");
+        const auto f = r.p.writeRiffMidi(); FileInputStream is (f); MidiFile mf; const bool rd = mf.readFrom (is); int notes = 0; if (rd) for (auto* e : *mf.getTrack (0)) notes += e->message.isNoteOn(); check (rd && notes == 4, "exportar MIDI: " + String (notes) + " notas");
+        bool ok = true; for (int i = 0; i < 200; ++i) { r.p.newRiff(); int c = 0; for (auto& s : r.p.riff.get()) c += s.on; ok = ok && c >= 4; } check (ok, "200 riffs generados con contenido");
+        r.p.undo();
+        // Un estado de la 1.0 no tiene parametros ni pasos de riff
+        Rig old; old.set ("sFm", 0.77f); MemoryBlock ob; old.p.getStateInformation (ob); auto t = ValueTree::readFromData (ob.getData(), ob.getSize());
+        t.removeProperty ("riff", nullptr); for (int i = t.getNumChildren(); --i >= 0;) if (t.getChild (i)["id"].toString().startsWith ("riff")) t.removeChild (i, nullptr);
+        ob.reset(); { MemoryOutputStream os (ob, false); t.writeToStream (os); }
+        Rig nw; nw.p.setStateInformation (ob.getData(), (int) ob.getSize());
+        check (std::abs (nw.p.apvts.getRawParameterValue ("sFm")->load() - 0.77f) < 1e-4f && nw.p.apvts.getRawParameterValue ("riffOn")->load() < 0.5f && nw.p.riff.steps[0] > 0, "estado de la 1.0 compatible");
+        if (argc > 1)
+        {
+            const std::pair<int, int> combos[] { { 0, 2 }, { 12, 5 }, { 20, 3 }, { 5, 6 }, { 21, 4 } };   // preset, riff
+            for (auto [pre, rf] : combos)
+            {
+                Rig d; Head hd; hd.play = false; hd.bpm = 146; d.p.setPlayHead (&hd); d.p.loadFactory (pre); d.p.loadRiff (rf); d.set ("riffOn", 1);
+                const double bar = 60.0 / 146 * 4; auto o2 = d.run (bar * 4, { { 0, on (41) }, { bar * 3.9, off (41) } });
+                wav (dir.getChildFile ("riff-" + String (pre) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
+            }
+        }
+    }
     // 9. CPU en el peor caso
     {
         Rig r; r.set ("blend", 0.5f); r.set ("release", 3); std::vector<std::pair<double, MidiMessage>> ev; for (int i = 0; i < 8; ++i) ev.push_back ({ 0, on (40 + 5 * i) });
@@ -154,6 +194,8 @@ int main (int argc, char** argv)
         Rig r; r.p.loadFactory (20); std::unique_ptr<AudioProcessorEditor> e (r.p.createEditor()); r.run (0.6, { { 0, on (48) }, { 0, MidiMessage::controllerEvent (1, 1, 50) } });
         const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); check (img.isValid(), "editor");
         if (argc > 1) { const auto f = dir.getChildFile ("ui.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os); }
+        r.p.uiTab = 1; r.set ("riffOn", 1); r.p.loadRiff (5); e.reset(); e.reset (r.p.createEditor()); r.run (0.7, { { 0, on (48) } });
+        const auto im2 = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); if (argc > 1) { const auto f = dir.getChildFile ("ui-riff.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (im2, os); }
     }
     std::cout << (fails ? String (fails) + " FALLOS" : String ("TODO CORRECTO")) << std::endl;
     return fails ? 1 : 0;

@@ -215,6 +215,57 @@ void Wave::paint (Graphics& g)
     g.setFont (label (16)); g.setColour (error ? orange.brighter (0.4f) : paper);
     g.drawFittedText (text, getLocalBounds().reduced (10, has ? 3 : 0), has ? Justification::topLeft : Justification::centred, has ? 1 : 2, 0.8f);
 }
+
+void StepGrid::paint (Graphics& g)
+{
+    const auto r = p.riff.get(); const int len = roundToInt (p.apvts.getRawParameterValue ("riffLen")->load()), now = p.riff.shown.load();
+    const float w = (float) getWidth() / vr::kSteps, ph = (float) (getHeight() - 2 * rowH);
+    g.setColour (glass); g.fillRoundedRectangle (getLocalBounds().toFloat(), 6);
+    for (int i = 0; i < vr::kSteps; ++i)
+    {
+        const auto& s = r[(size_t) i]; const float x = w * (float) i; const bool in = i < len;
+        const float dim = in ? 1.0f : 0.25f;
+        if (i % 8 < 4) { g.setColour (paper.withAlpha (0.045f)); g.fillRect (x, 0.0f, w, (float) getHeight()); }
+        if (i == now) { g.setColour (paper.withAlpha (0.14f)); g.fillRect (x, 0.0f, w, (float) getHeight()); }
+        const float mid = ph * 0.5f, y = mid - (float) s.semi / 12.0f * (mid - 7);
+        g.setColour (paper.withAlpha (0.16f * dim)); g.fillRect (x + 3, mid - 0.5f, w - 6, 1.0f);
+        if (s.on)
+        {
+            const auto c = (s.accent ? orange.brighter (0.15f) : mustard).withMultipliedAlpha (dim);
+            g.setColour (c.withMultipliedAlpha (0.35f)); g.fillRect (x + 4, jmin (y, mid), w - 8, std::abs (y - mid));
+            g.setColour (c); g.fillRoundedRectangle (x + 3, y - 3, w - 6, 6, 2);
+            g.setFont (label (13)); g.setColour (paper.withAlpha (dim));
+            g.drawText (s.semi > 0 ? "+" + String (s.semi) : String (s.semi), Rectangle<float> (x, s.semi >= 0 ? mid + 3 : mid - 17, w, 14), Justification::centred);
+        }
+        auto cell = [&] (float yy, bool on, Colour c, const char* t)
+        {
+            const Rectangle<float> b (x + 3, yy + 1, w - 6, rowH - 3);
+            g.setColour (on ? c.withMultipliedAlpha (dim) : paper.withAlpha (0.08f * dim)); g.fillRoundedRectangle (b, 2);
+            g.setFont (label (11)); g.setColour (on ? ink.withAlpha (dim) : paper.withAlpha (0.45f * dim)); g.drawText (t, b, Justification::centred);
+        };
+        cell (ph, s.accent, orange.brighter (0.15f), "ACC"); cell (ph + rowH, s.slide, Colour (0xff4fc3c4), "SLIDE");
+    }
+}
+void StepGrid::mouseDown (const MouseEvent& e)
+{
+    p.beginRiffEdit();
+    cur = stepAt (e.x); dragged = false; start = vr::Step::unpack (p.riff.steps[(size_t) cur].load());
+    const int ph = getHeight() - 2 * rowH;
+    if (e.y < ph) return;
+    auto s = start; (e.y < ph + rowH ? s.accent : s.slide) ^= true;
+    p.editStep (cur, s); cur = -1; repaint();
+}
+void StepGrid::mouseDrag (const MouseEvent& e)
+{
+    if (cur < 0 || (! dragged && std::abs (e.getDistanceFromDragStartY()) < 4)) return;
+    dragged = true; auto s = start; s.on = true; s.semi = jlimit (-12, 12, start.semi - roundToInt ((float) e.getDistanceFromDragStartY() / 4.0f));
+    p.editStep (cur, s); repaint();
+}
+void StepGrid::mouseUp (const MouseEvent&)
+{
+    if (cur >= 0 && ! dragged) { auto s = start; s.on = ! s.on; p.editStep (cur, s); repaint(); }
+    cur = -1;
+}
 } // namespace ui
 
 //==============================================================================
@@ -227,6 +278,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
       voices (p.apvts, "voices", { "POLY", "MONO", "LEGATO" }, ink, { "8 voces", u8 ("Una voz; cada nota reinicia la envolvente"), u8 ("Una voz; las notas ligadas no reinician la envolvente") }),
       smpMode (p.apvts, "smpMode", { "DOWN", "OFF", "UP" }, mustard, { u8 ("El tono cae hasta la nota"), "Sin barrido de tono", u8 ("El tono sube hasta la nota") }),
       smpOn (p.apvts, "smpOn", { "OFF", "ON" }, mustard, { "Silencia la capa de audio importado", "Activa la capa de audio importado" }),
+      riffOn (p.apvts, "riffOn", { "OFF", "ON" }, mustard, { "Las teclas suenan directamente", u8 ("Mantén una tecla y suena el riff a partir de esa nota") }), grid (p),
       keys (p.keyboard, MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&look);
@@ -314,12 +366,38 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     }
 
     // Audio importado
-    smpOn.setBounds (rSmp.getX() + 170, rSmp.getY() + 14, 84, 24);
+    smpOn.setBounds (rSmp.getX() + 228, rSmp.getY() + 14, 84, 24);
     wave.setBounds (rSmp.getX() + 14, rSmp.getY() + 48, 380, 86);
     button (smpLoad, "WAV, AIFF, FLAC, OGG o MP3, hasta 60 s. Do central (nota 60) = tono original", { rSmp.getX() + 414, rSmp.getY() + 14, 120, 28 });
     button (smpClear, "Quitar el audio importado", { rSmp.getX() + 540, rSmp.getY() + 14, 70, 28 });
     smpMode.setBounds (rSmp.getRight() - 182, rSmp.getY() + 16, 168, 24);
     smpLoad.onClick = [this] { sampleDialog(); }; smpClear.onClick = [this] { proc.clearSample(); refresh(); };
+
+    smpGroup = { &smpOn, &wave, &smpLoad, &smpClear, &smpMode };
+    for (int i = 0; i < 8; ++i) smpGroup.push_back (knobs[knobs.size() - 8 + i]);
+
+    // Riff
+    const int rx = rSmp.getX(), ry = rSmp.getY();
+    grid.setBounds (rx + 14, ry + 46, 832, 92); grid.setTooltip (u8 ("Arrastra en vertical para cambiar el tono, haz clic para activar o silenciar. ACC acentúa y SLIDE liga con el paso siguiente")); content.addAndMakeVisible (grid);
+    riffOn.setBounds (rx + 228, ry + 14, 84, 24); content.addAndMakeVisible (riffOn);
+    combo (riffRate, "riffRate", "Valor de cada paso", { rx + 372, ry + 14, 76, 24 }, riffRateAtt); content.addAndMakeVisible (riffRate);
+    button (riffMenu, "Riffs de fábrica", { rx + 462, ry + 12, 84, 28 });
+    button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 552, ry + 12, 110, 28 }); riffNew.setColour (TextButton::buttonColourId, mustard);
+    content.addAndMakeVisible (midiDrag); button (midiDrag, "Arrastra este botón a una pista MIDI de tu DAW. Usa la última tecla tocada como nota base", { rx + 668, ry + 12, 110, 28 });
+    auto& kl = knob ("riffLen", "LENGTH", mustard, pc, "Número de pasos", rx + 860, ry + 48, 74, 84);
+    auto& kg = knob ("riffGate", "GATE", mustard, pc, "Duración de cada nota", rx + 938, ry + 48, 74, 84);
+    riffGroup = { &grid, &riffOn, &riffRate, &riffMenu, &riffNew, &midiDrag, &kl, &kg };
+    riffNew.onClick = [this] { proc.newRiff(); grid.repaint(); refresh(); }; riffMenu.onClick = [this] { showRiffMenu(); };
+    midiDrag.onDrag = [this] { const auto f = proc.writeRiffMidi(); if (f.existsAsFile()) DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, &midiDrag, [safe = Component::SafePointer<ui::MidiDrag> (&midiDrag)] { if (safe != nullptr) safe->busy = false; }); };
+
+    button (tabSample, "Capa de audio importado", { rx + 14, ry + 12, 128, 28 }); button (tabRiff, "Secuenciador de riffs", { rx + 146, ry + 12, 66, 28 });
+    for (auto* t : { &tabSample, &tabRiff })
+    {
+        t->setColour (TextButton::buttonColourId, Colour (0xff3a3530)); t->setColour (TextButton::textColourOffId, paper);
+        t->setColour (TextButton::buttonOnColourId, paper); t->setColour (TextButton::textColourOnId, ink);
+    }
+    tabSample.onClick = [this] { showTab (0); }; tabRiff.onClick = [this] { showTab (1); };
+    showTab (proc.uiTab);
 
     // Ruedas y teclado
     for (auto* w : { &bend, &mod }) { w->setSliderStyle (Slider::LinearVertical); w->setTextBoxStyle (Slider::NoTextBox, false, 0, 0); w->setWantsKeyboardFocus (false); }
@@ -399,13 +477,14 @@ void VacuumRiotEditor::paintPanel (Graphics& g)
     panel (rEnv, body.brighter (0.3f), "ENVELOPE", ink, false);
     panel (rFx, body.brighter (0.3f), "EFFECTS", ink, false);
     panel (rOut, body.brighter (0.3f), "", ink, false);
-    panel (rSmp, Colour (0xff3a3530), "IMPORTED AUDIO", paper, false);
+    panel (rSmp, Colour (0xff3a3530), "", paper, false);
 
     g.setFont (label (16)); g.setColour (paper);
     g.drawText ("PITCH SWEEP", rHoover.getRight() - 262, rHoover.getBottom() - 33, 84, 24, Justification::centredRight);
     g.drawText ("MOVE RATE", rScreech.getX() + 14, rScreech.getBottom() - 33, 80, 24, Justification::centredRight);
     g.drawText ("SWEEP", rScreech.getRight() - 180, rScreech.getBottom() - 33, 52, 24, Justification::centredRight);
-    g.drawText ("PITCH SWEEP", rSmp.getRight() - 290, rSmp.getY() + 16, 100, 24, Justification::centredRight);
+    if (proc.uiTab == 0) g.drawText ("PITCH SWEEP", rSmp.getRight() - 290, rSmp.getY() + 16, 100, 24, Justification::centredRight);
+    else                 g.drawText ("RATE", rSmp.getX() + 322, rSmp.getY() + 14, 44, 24, Justification::centredRight);
     g.setColour (ink); g.setFont (label (13));
     g.drawText ("BEND", 14, 736, 46, 16, Justification::centred); g.drawText ("MOD", 56, 736, 46, 16, Justification::centred);
 }
@@ -429,12 +508,28 @@ void VacuumRiotEditor::refresh()
 void VacuumRiotEditor::timerCallback()
 {
     scopeH.repaint(); scopeS.repaint();
+    if (proc.uiTab == 1) grid.repaint();
     const float dec = 0.86f;
     meter.l = jmax (meter.l * dec, proc.meterL.exchange (0)); meter.r = jmax (meter.r * dec, proc.meterR.exchange (0)); meter.repaint();
     if (! bend.isMouseButtonDown()) bend.setValue (proc.bendUi, dontSendNotification);
     if (! mod.isMouseButtonDown()) mod.setValue (proc.modUi, dontSendNotification);
     if (messageTicks > 0 && --messageTicks == 0) wave.text.clear();
     if (messageTicks == 0) refresh();
+}
+void VacuumRiotEditor::showTab (int t)
+{
+    proc.uiTab = t;
+    for (auto* c : smpGroup) c->setVisible (t == 0);
+    for (auto* c : riffGroup) c->setVisible (t == 1);
+    tabSample.setToggleState (t == 0, dontSendNotification); tabRiff.setToggleState (t == 1, dontSendNotification);
+    content.repaint();
+}
+void VacuumRiotEditor::showRiffMenu()
+{
+    PopupMenu m; m.setLookAndFeel (&look); int i = 0;
+    for (auto& f : vr::factoryRiffs()) m.addItem (++i, f.name);
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
+    { if (safe != nullptr && res > 0) { safe->proc.loadRiff (res - 1); safe->grid.repaint(); safe->refresh(); } });
 }
 void VacuumRiotEditor::showPresetMenu()
 {
@@ -444,11 +539,22 @@ void VacuumRiotEditor::showPresetMenu()
         if (cat != all[(size_t) i].cat) { if (cat.isNotEmpty()) m.addColumnBreak(); cat = all[(size_t) i].cat; m.addSectionHeader (cat); }
         m.addItem (i + 1, String::fromUTF8 (all[(size_t) i].name), true, i == cur);
     }
+    userFiles = VacuumRiotProcessor::presetFolder().findChildFiles (File::findFiles, false, "*.vriot"); userFiles.sort();
+    if (! userFiles.isEmpty())
+    {
+        m.addColumnBreak(); m.addSectionHeader ("USER");
+        for (int i = 0; i < jmin (200, userFiles.size()); ++i) m.addItem (1000 + i, userFiles[i].getFileNameWithoutExtension(), true, cur < 0 && userFiles[i].getFileNameWithoutExtension() == proc.getPresetName());
+    }
     m.setLookAndFeel (&look);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (preset), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int r)
-    { if (safe != nullptr && r > 0) { safe->proc.loadFactory (r - 1); safe->refresh(); } });
+    {
+        if (safe == nullptr || r <= 0) return;
+        if (r < 1000) safe->proc.loadFactory (r - 1);
+        else if (! safe->proc.loadPreset (safe->userFiles[r - 1000])) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", "No se pudo abrir ese preset.");
+        safe->refresh();
+    });
 }
-static File presetDir() { auto d = File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Vacuum Riot Presets"); d.createDirectory(); return d; }
+static File presetDir() { auto d = VacuumRiotProcessor::presetFolder(); d.createDirectory(); return d; }
 void VacuumRiotEditor::saveDialog()
 {
     chooser = std::make_unique<FileChooser> ("Guardar preset", presetDir().getChildFile (File::createLegalFileName (proc.getPresetName().removeCharacters ("*#").trim()) + ".vriot"), "*.vriot");
