@@ -34,7 +34,7 @@ jobs:
       - name: pluginval
         run: |
           curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_${{ matrix.name }}.zip"
-          unzip -q pv.zip -d pv
+          if command -v unzip; then unzip -q pv.zip -d pv; else 7z x -y -opv pv.zip; fi
           P="build/VacuumRiot_artefacts/Release/VST3/Vacuum Riot.vst3"
           case "${{ matrix.name }}" in
             Linux)   xvfb-run -a pv/pluginval --strictness-level 8 --validate "$P" ;;
@@ -46,6 +46,8 @@ jobs:
           mkdir dist
           cp -R build/VacuumRiot_artefacts/Release/VST3 build/VacuumRiot_artefacts/Release/Standalone dist/
           [ -d build/VacuumRiot_artefacts/Release/AU ] && cp -R build/VacuumRiot_artefacts/Release/AU dist/
-          tar -czf "VacuumRiot-${{ matrix.name }}.tar.gz" -C dist .
+          mkdir out
+          # tar conserva los permisos de ejecucion en macOS y Linux
+          if [ "${{ matrix.name }}" = Windows ]; then cp -R dist/* out/; else tar -czf "out/VacuumRiot-${{ matrix.name }}.tar.gz" -C dist .; fi
       - uses: actions/upload-artifact@v4
-        with: { name: 'VacuumRiot-${{ matrix.name }}', path: 'VacuumRiot-*.tar.gz' }
+        with: { name: 'VacuumRiot-${{ matrix.name }}', path: out }
