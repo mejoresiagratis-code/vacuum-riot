@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir dist
           cp -R build/VacuumRiot_artefacts/Release/VST3 build/VacuumRiot_artefacts/Release/Standalone dist/
-          [ -d build/VacuumRiot_artefacts/Release/AU ] && cp -R build/VacuumRiot_artefacts/Release/AU dist/
+          if [ -d build/VacuumRiot_artefacts/Release/AU ]; then cp -R build/VacuumRiot_artefacts/Release/AU dist/; fi
       - name: Instalador Windows
         if: matrix.name == 'Windows'
         run: |
