@@ -548,7 +548,7 @@ void VacuumRiotEditor::showRiffMenu()
     m.addItem (1000, "Load sound + rate", true, proc.riffSound);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
     {
-        if (safe != nullptr && res == 1000) { safe->proc.riffSound = ! safe->proc.riffSound; safe->showRiffMenu(); }
+        if (safe != nullptr && res == 1000) { safe->proc.riffSound = ! safe->proc.riffSound; safe->proc.markDirty(); safe->showRiffMenu(); }
         else if (safe != nullptr && res == 1001) safe->saveRiffDialog();
         else if (safe != nullptr && res == 1002) VacuumRiotProcessor::riffFolder().startAsProcess();
         else if (safe != nullptr && res >= 2000)

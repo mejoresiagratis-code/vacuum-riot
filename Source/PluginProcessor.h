@@ -44,6 +44,7 @@ public:
     bool canUndo() const { return ! history.empty(); }
     bool isLocked (int section) const;
     void setLocked (int section, bool);
+    void markDirty();                                // avisa al DAW de cambios que no son parametros. No usar al abrir un proyecto
 
     //== Audio importado
     juce::String loadSample (const juce::File&);     // "" si va bien; si no, el motivo

@@ -227,6 +227,39 @@ int main (int argc, char** argv)
             }
         }
     }
+    // 8b. El DAW se entera de los cambios que no son parametros, y no de abrir un proyecto
+    {
+        struct Dirty final : AudioProcessorListener
+        {
+            int n = 0;
+            void audioProcessorParameterChanged (AudioProcessor*, int, float) override {}
+            void audioProcessorChanged (AudioProcessor*, const ChangeDetails& d) override { n += d.nonParameterStateChanged; }
+        } l;
+        Rig r; r.p.addListener (&l);
+        auto marks = [&] (const char* what, auto&& action) { l.n = 0; action(); check (l.n > 0, String ("avisa al DAW: ") + what); };
+        auto silent = [&] (const char* what, auto&& action) { l.n = 0; action(); check (l.n == 0, String ("no avisa al DAW: ") + what); };
+        vr::Step s; s.semi = 7; s.accent = true;
+        const File pf = File::createTempFile (".vriot"), rf = File::createTempFile (".vriff");
+        marks ("NEW RIFF", [&] { r.p.newRiff(); });
+        marks ("editar un paso", [&] { r.p.editStep (3, s); });
+        silent ("paso sin cambios", [&] { r.p.editStep (3, s); });
+        marks ("LOCK", [&] { r.p.setLocked (1, true); });
+        marks ("UNDO", [&] { r.p.undo(); });
+        marks ("riff de fabrica, solo la frase", [&] { r.p.riffSound = false; r.p.loadRiff (3); r.p.riffSound = true; });
+        marks ("preset de fabrica", [&] { r.p.loadFactory (4); });
+        marks ("MUTATE", [&] { r.p.mutate(); });
+        marks ("CHAOS", [&] { r.p.chaos(); });
+        marks ("quitar el audio", [&] { r.p.clearSample(); });
+        marks ("guardar preset", [&] { r.p.savePreset (pf); });
+        marks ("cargar preset", [&] { r.p.loadPreset (pf); });
+        silent ("guardar riff", [&] { r.p.saveRiff (rf); });
+        marks ("cargar riff propio", [&] { r.p.loadRiffFile (rf); });
+        MemoryBlock mb;
+        silent ("guardar el proyecto", [&] { r.p.getStateInformation (mb); });
+        silent ("abrir un proyecto", [&] { r.p.setStateInformation (mb.getData(), (int) mb.getSize()); });
+        check (r.p.isLocked (1), "LOCK recuperado al abrir");
+        r.p.removeListener (&l); pf.deleteFile(); rf.deleteFile();
+    }
     // 9. CPU en el peor caso
     {
         Rig r; r.set ("blend", 0.5f); r.set ("release", 3); std::vector<std::pair<double, MidiMessage>> ev; for (int i = 0; i < 8; ++i) ev.push_back ({ 0, on (40 + 5 * i) });
