@@ -82,21 +82,37 @@ private:
     int held[33] {}, nHeld = 0, note = -1; float vel[33] {}; double pos = 0, inc = 0; long long last = none; bool sliding = false, playing = false;
 };
 
-struct NamedRiff { const char* name; int length; const char* notes; };
+struct NamedRiff { const char* cat; const char* name; int length; const char* notes; };
 /** Notacion: semitono, "." silencio, "!" acento, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 10>& factoryRiffs()
+inline const std::array<NamedRiff, 26>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 10> r { {
-        { "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0" },
-        { "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3" },
-        { "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3" },
-        { "Octave Jump",    16, "0! 12 0 0 12! 0 0 12 0! 0 12 0 12! 0 10 12" },
-        { "Phrygian Threat",16, "0! . 0 1~ 0 . 0! . 0 3~ 1 . 0! . 1 ." },
-        { "Slide Machine",  16, "0!~ 12 . 0 3~ 0 . 0! 0~ 7 5~ 3 . 0! 10~ 12" },
-        { "Gallop",         16, "0! . 0 0 0! . 0 0 0! . 0 0 3! . 1 1" },
-        { "Three Over Four",12, "0! . 7 0! . 3 0! . 7 0! . 10" },
-        { "Siren Bars",     16, "0!~ 0~ 0~ 0 6!~ 6~ 6~ 6 0!~ 0~ 0~ 0 7!~ 7~ 6~ 6" },
-        { "Broken Lift",    14, "0! . 3 . 0 6! . 0 . 7 0! . 10~ 12" } } };
+    static const std::array<NamedRiff, 26> r { {
+        { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0" },
+        { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3" },
+        { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3" },
+        { "RAVE", "Octave Jump",    16, "0! 12 0 0 12! 0 0 12 0! 0 12 0 12! 0 10 12" },
+        { "RAVE", "Phrygian Threat",16, "0! . 0 1~ 0 . 0! . 0 3~ 1 . 0! . 1 ." },
+        { "RAVE", "Slide Machine",  16, "0!~ 12 . 0 3~ 0 . 0! 0~ 7 5~ 3 . 0! 10~ 12" },
+        { "RAVE", "Gallop",         16, "0! . 0 0 0! . 0 0 0! . 0 0 3! . 1 1" },
+        { "RAVE", "Three Over Four",12, "0! . 7 0! . 3 0! . 7 0! . 10" },
+        { "RAVE", "Siren Bars",     16, "0!~ 0~ 0~ 0 6!~ 6~ 6~ 6 0!~ 0~ 0~ 0 7!~ 7~ 6~ 6" },
+        { "RAVE", "Broken Lift",    14, "0! . 3 . 0 6! . 0 . 7 0! . 10~ 12" },
+        { "MAKINA", "Himno", 16, "0! . 0 7 . 8 7 . 3! . 3 7 . 5 3 2" },
+        { "MAKINA", "Costa a Costa", 16, "0! 7 12 7 3 7 12 7 -4! 3 8 3 -2 5 10 5" },
+        { "MAKINA", "A Contratiempo", 16, ". . 0! . . . 0! . . . 3! . . . -2! ." },
+        { "MAKINA", "Galope Makinero", 16, "0! . 0 0 3! . 3 3 5! . 5 5 7! . 5 3" },
+        { "MAKINA", "Melodia de Cierre", 16, "12! . 10 8 . 7 8 . 7! . 5 3 . 2 3~ 0" },
+        { "MAKINA", "Pregunta", 16, "0! . 3 . 7 . 8~ 7 . . 5! . 3 . 2 ." },
+        { "MAKINA", "Trompeta", 16, "0! 0 . 0 0! . 5 . 7! 7 . 7 8! . 7 ." },
+        { "MAKINA", "Subida", 16, "0! 0 2 2 3! 3 5 5 7! 7 8 8 10! 10 11 12" },
+        { "HARD TECHNO", "Martillo", 16, "0! . 0 . 0! . 0 1 0! . 0 . 0! . 1 0" },
+        { "HARD TECHNO", "Offbeat Scream", 16, ". . 0! . . . 0! . . . 0!~ 12 . . 0! ." },
+        { "HARD TECHNO", "Doble Filo", 16, "0! . . 0! . . 0! . . 0! . . 1! . 0! ." },
+        { "HARD TECHNO", "Alarma", 16, "0!~ 1~ 0 . 0!~ 1~ 0 . 0!~ 1~ 0 . 6!~ 5~ 1 ." },
+        { "HARD TECHNO", "Rodillo", 16, "0! 0 0 0! 0 0 0! 0 0 0! 0 0 0! 0 3 1" },
+        { "HARD TECHNO", "Hueco", 16, "0! . . . . . 0 . . . 0! . . 0~ -2 ." },
+        { "HARD TECHNO", "Caida Libre", 16, "12!~ 0 . 0 12!~ 0 . 0 12!~ 0 . 0 10!~ 0 1 0" },
+        { "HARD TECHNO", "Polimetro 5", 15, "0! . 0 1 . 0! . 0 3 . 0! . 0 6 ." } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

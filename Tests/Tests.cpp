@@ -172,14 +172,18 @@ int main (int argc, char** argv)
         ob.reset(); { MemoryOutputStream os (ob, false); t.writeToStream (os); }
         Rig nw; nw.p.setStateInformation (ob.getData(), (int) ob.getSize());
         check (std::abs (nw.p.apvts.getRawParameterValue ("sFm")->load() - 0.77f) < 1e-4f && nw.p.apvts.getRawParameterValue ("riffOn")->load() < 0.5f && nw.p.riff.steps[0] > 0, "estado de la 1.0 compatible");
+        for (auto& nr : vr::factoryRiffs()) { const auto rr = vr::parseRiff (nr.notes); bool any = false; for (int i = 0; i < nr.length; ++i) any = any || rr[(size_t) i].on; for (auto& x : rr) any = any && std::abs (x.semi) <= 12; if (! any) check (false, String ("riff ") + nr.name); }
         if (argc > 1)
         {
-            const std::pair<int, int> combos[] { { 0, 2 }, { 12, 5 }, { 20, 3 }, { 5, 6 }, { 21, 4 } };   // preset, riff
-            for (auto [pre, rf] : combos)
+            struct Demo { int preset, riff, root; double bpm; };
+            const Demo demos[] { { 32, 10, 53, 168 }, { 33, 13, 41, 168 }, { 34, 14, 53, 168 }, { 37, 12, 41, 168 }, { 39, 11, 53, 168 },
+                                 { 40, 19, 41, 152 }, { 41, 18, 41, 152 }, { 42, 20, 41, 152 }, { 46, 24, 36, 152 }, { 45, 21, 41, 152 } };
+            int k = 0;
+            for (auto& x : demos)
             {
-                Rig d; Head hd; hd.play = false; hd.bpm = 146; d.p.setPlayHead (&hd); d.p.loadFactory (pre); d.p.loadRiff (rf); d.set ("riffOn", 1);
-                const double bar = 60.0 / 146 * 4; auto o2 = d.run (bar * 4, { { 0, on (41) }, { bar * 3.9, off (41) } });
-                wav (dir.getChildFile ("riff-" + String (pre) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
+                Rig d; Head hd; hd.play = false; hd.bpm = x.bpm; d.p.setPlayHead (&hd); d.p.loadFactory (x.preset); d.p.loadRiff (x.riff); d.set ("riffOn", 1);
+                const double bar = 240.0 / x.bpm; auto o2 = d.run (bar * 2, { { 0, on (x.root) }, { bar * 1.95, off (x.root) } });
+                wav (dir.getChildFile ("riff-" + String (++k).paddedLeft ('0', 2) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
             }
         }
     }

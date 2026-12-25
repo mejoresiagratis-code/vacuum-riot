@@ -1,6 +1,6 @@
 # Vacuum Riot
 
-Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 32 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
+Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 48 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
 
 ![Interfaz de Vacuum Riot](docs/interfaz.png)
 
@@ -52,7 +52,7 @@ Voces y distorsión trabajan a 2× (hasta 96 kHz) con saturación ADAA.
 En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 16 pasos transportada a esa nota, sincronizada con el DAW.
 
 - Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa y SLIDE liga con el siguiente.
-- RIFFS ofrece 10 frases de fábrica y NEW RIFF inventa otra sin tocar el sonido.
+- RIFFS ofrece 26 frases de fábrica (rave, makina y hard techno) y NEW RIFF inventa otra sin tocar el sonido.
 - DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí.
 
 ## Generador

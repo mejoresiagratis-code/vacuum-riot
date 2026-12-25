@@ -526,8 +526,12 @@ void VacuumRiotEditor::showTab (int t)
 }
 void VacuumRiotEditor::showRiffMenu()
 {
-    PopupMenu m; m.setLookAndFeel (&look); int i = 0;
-    for (auto& f : vr::factoryRiffs()) m.addItem (++i, f.name);
+    PopupMenu m; m.setLookAndFeel (&look); int i = 0; String cat;
+    for (auto& f : vr::factoryRiffs())
+    {
+        if (cat != f.cat) { if (cat.isNotEmpty()) m.addColumnBreak(); cat = f.cat; m.addSectionHeader (cat); }
+        m.addItem (++i, f.name);
+    }
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
     { if (safe != nullptr && res > 0) { safe->proc.loadRiff (res - 1); safe->grid.repaint(); safe->refresh(); } });
 }

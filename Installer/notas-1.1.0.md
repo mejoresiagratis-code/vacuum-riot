@@ -1,6 +1,7 @@
 ## Novedades
 
-- **Riff:** secuenciador de 16 pasos con tono, acento y slide, sincronizado con el DAW. Mantén una tecla y suena la frase. Incluye 10 riffs, el generador NEW RIFF y exportación MIDI arrastrando el botón DRAG MIDI a una pista
+- **Riff:** secuenciador de 16 pasos con tono, acento y slide, sincronizado con el DAW. Mantén una tecla y suena la frase. Incluye 26 riffs, el generador NEW RIFF y exportación MIDI arrastrando el botón DRAG MIDI a una pista
+- **Makina y hard techno:** 16 presets y 16 riffs nuevos, en sus propias secciones del menú
 - **Tus presets en el menú:** los sonidos guardados en `Documentos/Vacuum Riot Presets` aparecen junto a los de fábrica
 - **Corregido:** pequeño clic al cargar el plugin cuando la distorsión estaba activa
 
