@@ -43,7 +43,12 @@ target_compile_definitions(VacuumRiot PUBLIC
   JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1 JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(VacuumRiot
   PRIVATE VRFonts juce::juce_audio_utils juce::juce_audio_formats juce::juce_dsp
-  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags juce::juce_recommended_lto_flags)
+  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+# La optimizacion al enlazar tarda minutos en Windows: el CI la quita salvo al publicar una version
+option(VR_LTO "Optimizar al enlazar" ON)
+if(VR_LTO)
+  target_link_libraries(VacuumRiot PUBLIC juce::juce_recommended_lto_flags)
+endif()
 
 option(VR_BUILD_TESTS "Compilar pruebas" ON)
 if(VR_BUILD_TESTS)
