@@ -231,19 +231,24 @@ void VacuumRiotProcessor::setLocked (int s, bool b) { const ScopedLock sl (infoL
 
 void VacuumRiotProcessor::loadFactory (int index)
 {
-    const auto& all = vr::factoryPresets();
-    if (! isPositiveAndBelow (index, (int) all.size())) return;
+    if (! isPositiveAndBelow (index, (int) vr::factoryPresets().size())) return;
     pushHistory();
-    const auto& pr = all[(size_t) index];
+    applyFactory (index, false);
+}
+void VacuumRiotProcessor::applyFactory (int index, bool respectLocks)
+{
+    const auto& pr = vr::factoryPresets()[(size_t) index];
+    bool partial = false;
     for (auto& d : vr::paramDefs())
     {
         // Un preset de fabrica no toca la salida, el rango de bend, la muestra ni el riff.
         if (d.sec == vr::secSample || d.sec == vr::secRiff || String (d.id) == "output" || String (d.id) == "bend") continue;
+        if (respectLocks && d.sec < vr::numLockable && isLocked (d.sec)) { partial = true; continue; }
         float v = d.def;
         for (auto& [id, x] : pr.v) if (String (id) == d.id) v = x;
         setParam (d.id, v);
     }
-    setName (pr.name, index);
+    if (partial) setName ("Edited", -1); else setName (pr.name, index);
 }
 void VacuumRiotProcessor::stepPreset (int delta)
 {
@@ -314,6 +319,10 @@ void VacuumRiotProcessor::loadRiff (int i)
     pushHistory();
     const auto& f = vr::factoryRiffs()[(size_t) i];
     riff.set (vr::parseRiff (f.notes)); setParam ("riffLen", (float) f.length);
+    if (! riffSound) return;
+    const auto& all = vr::factoryPresets();
+    for (int k = 0; k < (int) all.size(); ++k) if (String (all[(size_t) k].name) == f.preset) applyFactory (k, true);
+    setParam ("riffRate", (float) f.rate); setParam ("riffGate", f.gate); setParam ("riffOn", 1);
 }
 void VacuumRiotProcessor::editStep (int i, vr::Step s) { riff.steps[(size_t) i] = s.pack(); }
 void VacuumRiotProcessor::newRiff()
@@ -435,6 +444,7 @@ void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
     t.setProperty ("presetIndex", presetIndex, nullptr);
     int bits = 0; for (size_t i = 0; i < locks.size(); ++i) bits |= (int) locks[i] << i;
     t.setProperty ("locks", bits, nullptr);
+    t.setProperty ("riffSound", riffSound.load(), nullptr);
     StringArray st; for (auto& x : riff.steps) st.add (String (x.load()));
     t.setProperty ("riff", st.joinIntoString (" "), nullptr);
     t.removeProperty ("sampleData", nullptr); t.removeProperty ("sampleName", nullptr);
@@ -473,7 +483,9 @@ bool VacuumRiotProcessor::restoreTree (const ValueTree& t)
 }
 void VacuumRiotProcessor::setStateInformation (const void* d, int size)
 {
-    if (size > 0) restoreTree (ValueTree::readFromData (d, (size_t) size));
+    if (size <= 0) return;
+    const auto t = ValueTree::readFromData (d, (size_t) size);
+    if (restoreTree (t)) riffSound = (bool) t.getProperty ("riffSound", true);
 }
 bool VacuumRiotProcessor::savePreset (const File& f)
 {

@@ -52,7 +52,8 @@ Voces y distorsión trabajan a 2× (hasta 96 kHz) con saturación ADAA.
 En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 16 pasos transportada a esa nota, sincronizada con el DAW.
 
 - Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa y SLIDE liga con el siguiente.
-- RIFFS ofrece 26 frases de fábrica (rave, makina y hard techno) y NEW RIFF inventa otra sin tocar el sonido.
+- RIFFS ofrece 26 frases de fábrica (rave, makina y hard techno). Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
+- NEW RIFF inventa otra frase sin tocar el sonido.
 - DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí.
 
 ## Generador

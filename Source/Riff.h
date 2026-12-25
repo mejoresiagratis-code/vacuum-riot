@@ -82,37 +82,38 @@ private:
     int held[33] {}, nHeld = 0, note = -1; float vel[33] {}; double pos = 0, inc = 0; long long last = none; bool sliding = false, playing = false;
 };
 
-struct NamedRiff { const char* cat; const char* name; int length; const char* notes; };
+/** preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
+struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; };
 /** Notacion: semitono, "." silencio, "!" acento, "~" liga con el siguiente. */
 inline const std::array<NamedRiff, 26>& factoryRiffs()
 {
     static const std::array<NamedRiff, 26> r { {
-        { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0" },
-        { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3" },
-        { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3" },
-        { "RAVE", "Octave Jump",    16, "0! 12 0 0 12! 0 0 12 0! 0 12 0 12! 0 10 12" },
-        { "RAVE", "Phrygian Threat",16, "0! . 0 1~ 0 . 0! . 0 3~ 1 . 0! . 1 ." },
-        { "RAVE", "Slide Machine",  16, "0!~ 12 . 0 3~ 0 . 0! 0~ 7 5~ 3 . 0! 10~ 12" },
-        { "RAVE", "Gallop",         16, "0! . 0 0 0! . 0 0 0! . 0 0 3! . 1 1" },
-        { "RAVE", "Three Over Four",12, "0! . 7 0! . 3 0! . 7 0! . 10" },
-        { "RAVE", "Siren Bars",     16, "0!~ 0~ 0~ 0 6!~ 6~ 6~ 6 0!~ 0~ 0~ 0 7!~ 7~ 6~ 6" },
-        { "RAVE", "Broken Lift",    14, "0! . 3 . 0 6! . 0 . 7 0! . 10~ 12" },
-        { "MAKINA", "Himno", 16, "0! . 0 7 . 8 7 . 3! . 3 7 . 5 3 2" },
-        { "MAKINA", "Costa a Costa", 16, "0! 7 12 7 3 7 12 7 -4! 3 8 3 -2 5 10 5" },
-        { "MAKINA", "A Contratiempo", 16, ". . 0! . . . 0! . . . 3! . . . -2! ." },
-        { "MAKINA", "Galope Makinero", 16, "0! . 0 0 3! . 3 3 5! . 5 5 7! . 5 3" },
-        { "MAKINA", "Melodia de Cierre", 16, "12! . 10 8 . 7 8 . 7! . 5 3 . 2 3~ 0" },
-        { "MAKINA", "Pregunta", 16, "0! . 3 . 7 . 8~ 7 . . 5! . 3 . 2 ." },
-        { "MAKINA", "Trompeta", 16, "0! 0 . 0 0! . 5 . 7! 7 . 7 8! . 7 ." },
-        { "MAKINA", "Subida", 16, "0! 0 2 2 3! 3 5 5 7! 7 8 8 10! 10 11 12" },
-        { "HARD TECHNO", "Martillo", 16, "0! . 0 . 0! . 0 1 0! . 0 . 0! . 1 0" },
-        { "HARD TECHNO", "Offbeat Scream", 16, ". . 0! . . . 0! . . . 0!~ 12 . . 0! ." },
-        { "HARD TECHNO", "Doble Filo", 16, "0! . . 0! . . 0! . . 0! . . 1! . 0! ." },
-        { "HARD TECHNO", "Alarma", 16, "0!~ 1~ 0 . 0!~ 1~ 0 . 0!~ 1~ 0 . 6!~ 5~ 1 ." },
-        { "HARD TECHNO", "Rodillo", 16, "0! 0 0 0! 0 0 0! 0 0 0! 0 0 0! 0 3 1" },
-        { "HARD TECHNO", "Hueco", 16, "0! . . . . . 0 . . . 0! . . 0~ -2 ." },
-        { "HARD TECHNO", "Caida Libre", 16, "12!~ 0 . 0 12!~ 0 . 0 12!~ 0 . 0 10!~ 0 1 0" },
-        { "HARD TECHNO", "Polimetro 5", 15, "0! . 0 1 . 0! . 0 3 . 0! . 0 6 ." } } };
+        { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
+        { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
+        { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
+        { "RAVE", "Octave Jump",    16, "0! 12 0 0 12! 0 0 12 0! 0 12 0 12! 0 10 12", "Gabber Attachment", 3, 0.5f, 41, 160 },
+        { "RAVE", "Phrygian Threat",16, "0! . 0 1~ 0 . 0! . 0 3~ 1 . 0! . 1 .", "Burnt Belt", 3, 0.6f, 41, 150 },
+        { "RAVE", "Slide Machine",  16, "0!~ 12 . 0 3~ 0 . 0! 0~ 7 5~ 3 . 0! 10~ 12", "Acid Mop", 3, 0.55f, 41, 145 },
+        { "RAVE", "Gallop",         16, "0! . 0 0 0! . 0 0 0! . 0 0 3! . 1 1", "Growl Bucket", 3, 0.5f, 36, 150 },
+        { "RAVE", "Three Over Four",12, "0! . 7 0! . 3 0! . 7 0! . 10", "Peak-Time Stab", 3, 0.5f, 48, 145 },
+        { "RAVE", "Siren Bars",     16, "0!~ 0~ 0~ 0 6!~ 6~ 6~ 6 0!~ 0~ 0~ 0 7!~ 7~ 6~ 6", "Upright Siren", 1, 0.95f, 48, 145 },
+        { "RAVE", "Broken Lift",    14, "0! . 3 . 0 6! . 0 . 7 0! . 10~ 12", "Two-Motor Lead", 3, 0.6f, 48, 145 },
+        { "MAKINA", "Himno", 16, "0! . 0 7 . 8 7 . 3! . 3 7 . 5 3 2", "Costa Dorada", 3, 0.65f, 53, 168 },
+        { "MAKINA", "Costa a Costa", 16, "0! 7 12 7 3 7 12 7 -4! 3 8 3 -2 5 10 5", "Pitido Loco", 3, 0.5f, 53, 168 },
+        { "MAKINA", "A Contratiempo", 16, ". . 0! . . . 0! . . . 3! . . . -2! .", "Contratiempo", 3, 0.6f, 41, 168 },
+        { "MAKINA", "Galope Makinero", 16, "0! . 0 0 3! . 3 3 5! . 5 5 7! . 5 3", "Nave Industrial", 3, 0.55f, 41, 168 },
+        { "MAKINA", "Melodia de Cierre", 16, "12! . 10 8 . 7 8 . 7! . 5 3 . 2 3~ 0", "Domingo Tarde", 3, 0.8f, 53, 168 },
+        { "MAKINA", "Pregunta", 16, "0! . 3 . 7 . 8~ 7 . . 5! . 3 . 2 .", "Costa Dorada", 3, 0.8f, 53, 165 },
+        { "MAKINA", "Trompeta", 16, "0! 0 . 0 0! . 5 . 7! 7 . 7 8! . 7 .", "Pildora Stab", 3, 0.45f, 41, 170 },
+        { "MAKINA", "Subida", 16, "0! 0 2 2 3! 3 5 5 7! 7 8 8 10! 10 11 12", "Subidon", 1, 0.95f, 41, 168 },
+        { "HARD TECHNO", "Martillo", 16, "0! . 0 . 0! . 0 1 0! . 0 . 0! . 1 0", "150 Pressure", 3, 0.5f, 41, 152 },
+        { "HARD TECHNO", "Offbeat Scream", 16, ". . 0! . . . 0! . . . 0!~ 12 . . 0! .", "Concrete Scream", 3, 0.7f, 41, 150 },
+        { "HARD TECHNO", "Doble Filo", 16, "0! . . 0! . . 0! . . 0! . . 1! . 0! .", "Pneumatic Stab", 3, 0.45f, 41, 152 },
+        { "HARD TECHNO", "Alarma", 16, "0!~ 1~ 0 . 0!~ 1~ 0 . 0!~ 1~ 0 . 6!~ 5~ 1 .", "Siren District", 3, 0.7f, 41, 152 },
+        { "HARD TECHNO", "Rodillo", 16, "0! 0 0 0! 0 0 0! 0 0 0! 0 0 0! 0 3 1", "Tunnel Rumble", 3, 0.5f, 36, 150 },
+        { "HARD TECHNO", "Hueco", 16, "0! . . . . . 0 . . . 0! . . 0~ -2 .", "Raw Vacuum", 3, 0.8f, 36, 148 },
+        { "HARD TECHNO", "Caida Libre", 16, "12!~ 0 . 0 12!~ 0 . 0 12!~ 0 . 0 10!~ 0 1 0", "Acid Riot", 3, 0.55f, 41, 152 },
+        { "HARD TECHNO", "Polimetro 5", 15, "0! . 0 1 . 0! . 0 3 . 0! . 0 6 .", "Schranz Loop", 3, 0.5f, 41, 155 } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

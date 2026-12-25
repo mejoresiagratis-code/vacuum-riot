@@ -52,7 +52,8 @@ public:
 
     //== Riff
     vr::RiffPlayer riff;
-    void loadRiff (int index);
+    void loadRiff (int index);                       // con riffSound, tambien su preset, RATE y GATE, y lo activa
+    std::atomic<bool> riffSound { true };
     void newRiff();
     void editStep (int index, vr::Step);
     void beginRiffEdit() { pushHistory(); }
@@ -79,6 +80,7 @@ private:
     void handleMidi (const juce::MidiMessage&);
     Snapshot snapshot() const;
     void restore (const Snapshot&);
+    void applyFactory (int index, bool respectLocks);
     void pushHistory();
     void setParam (const juce::String& id, float realValue);
     void setName (const juce::String&, int index);

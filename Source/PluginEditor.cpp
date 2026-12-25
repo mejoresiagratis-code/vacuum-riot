@@ -381,7 +381,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     grid.setBounds (rx + 14, ry + 46, 832, 92); grid.setTooltip (u8 ("Arrastra en vertical para cambiar el tono, haz clic para activar o silenciar. ACC acentúa y SLIDE liga con el paso siguiente")); content.addAndMakeVisible (grid);
     riffOn.setBounds (rx + 228, ry + 14, 84, 24); content.addAndMakeVisible (riffOn);
     combo (riffRate, "riffRate", "Valor de cada paso", { rx + 372, ry + 14, 76, 24 }, riffRateAtt); content.addAndMakeVisible (riffRate);
-    button (riffMenu, "Riffs de fábrica", { rx + 462, ry + 12, 84, 28 });
+    button (riffMenu, "Riffs de fábrica, con su sonido y velocidad. Los bloques con LOCK no cambian", { rx + 462, ry + 12, 84, 28 });
     button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 552, ry + 12, 110, 28 }); riffNew.setColour (TextButton::buttonColourId, mustard);
     content.addAndMakeVisible (midiDrag); button (midiDrag, "Arrastra este botón a una pista MIDI de tu DAW. Usa la última tecla tocada como nota base", { rx + 668, ry + 12, 110, 28 });
     auto& kl = knob ("riffLen", "LENGTH", mustard, pc, "Número de pasos", rx + 860, ry + 48, 74, 84);
@@ -530,10 +530,17 @@ void VacuumRiotEditor::showRiffMenu()
     for (auto& f : vr::factoryRiffs())
     {
         if (cat != f.cat) { if (cat.isNotEmpty()) m.addColumnBreak(); cat = f.cat; m.addSectionHeader (cat); }
-        m.addItem (++i, f.name);
+        PopupMenu::Item it (f.name); it.itemID = ++i;
+        it.shortcutKeyDescription = String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3);
+        m.addItem (it);
     }
+    m.addColumnBreak(); m.addSectionHeader ("OPTIONS");
+    m.addItem (1000, "Load sound + rate", true, proc.riffSound);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
-    { if (safe != nullptr && res > 0) { safe->proc.loadRiff (res - 1); safe->grid.repaint(); safe->refresh(); } });
+    {
+        if (safe != nullptr && res == 1000) { safe->proc.riffSound = ! safe->proc.riffSound; safe->showRiffMenu(); }
+        else if (safe != nullptr && res > 0) { safe->proc.loadRiff (res - 1); safe->grid.repaint(); safe->refresh(); }
+    });
 }
 void VacuumRiotEditor::showPresetMenu()
 {

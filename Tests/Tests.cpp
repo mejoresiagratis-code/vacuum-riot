@@ -173,17 +173,35 @@ int main (int argc, char** argv)
         Rig nw; nw.p.setStateInformation (ob.getData(), (int) ob.getSize());
         check (std::abs (nw.p.apvts.getRawParameterValue ("sFm")->load() - 0.77f) < 1e-4f && nw.p.apvts.getRawParameterValue ("riffOn")->load() < 0.5f && nw.p.riff.steps[0] > 0, "estado de la 1.0 compatible");
         for (auto& nr : vr::factoryRiffs()) { const auto rr = vr::parseRiff (nr.notes); bool any = false; for (int i = 0; i < nr.length; ++i) any = any || rr[(size_t) i].on; for (auto& x : rr) any = any && std::abs (x.semi) <= 12; if (! any) check (false, String ("riff ") + nr.name); }
+        // Cada riff trae su preset, RATE y GATE, y suena a un nivel parecido
+        float lo = 0, hi = -100; bool good = true;
+        for (int i = 0; i < (int) vr::factoryRiffs().size(); ++i)
+        {
+            const auto& f = vr::factoryRiffs()[(size_t) i];
+            Rig d; Head hd; hd.play = false; hd.bpm = f.bpm; d.p.setPlayHead (&hd); d.p.loadRiff (i);
+            auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
+            const bool set = d.p.getPresetName() == f.preset && d.p.getPresetIndex() >= 0 && roundToInt (val ("riffRate")) == f.rate && std::abs (val ("riffGate") - f.gate) < 0.01f && val ("riffOn") > 0.5f;
+            auto o2 = d.run (240.0 / f.bpm, { { 0, on (f.root) } }); d.p.setPlayHead (nullptr);
+            const float v = loudest (o2, 48000); lo = jmin (lo, v); hi = jmax (hi, v);
+            if (! set || ! finite (o2) || v < -26.0f || o2.getMagnitude (0, o2.getNumSamples()) > 1.0f) { good = false; std::cout << "      riff " << f.name << " " << v << " dB" << std::endl; }
+        }
+        check (good && hi - lo < 12, "26 riffs con su sonido, entre " + String (lo, 1) + " y " + String (hi, 1) + " dB");
+        {
+            Rig d; auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
+            d.set ("hDetune", 0.111f); d.set ("sFm", 0.222f); d.p.setLocked (vr::secHoover, true); d.p.loadRiff (10);
+            check (std::abs (val ("hDetune") - 0.111f) < 1e-3f && std::abs (val ("sFm") - 0.222f) > 1e-3f && d.p.getPresetName() == "Edited", "riff con sonido respeta LOCK");
+            d.p.undo(); check (std::abs (val ("sFm") - 0.222f) < 1e-3f && val ("riffOn") < 0.5f, "un solo UNDO deshace el riff con su sonido");
+            d.p.riffSound = false; d.p.loadRiff (12); check (std::abs (val ("sFm") - 0.222f) < 1e-3f && val ("riffOn") < 0.5f && d.p.riff.steps[0].load() == vr::parseRiff (".")[0].pack(), "opcion desactivada: solo cambia la frase");
+            MemoryBlock sb; d.p.getStateInformation (sb); Rig e; e.p.setStateInformation (sb.getData(), (int) sb.getSize()); check (! e.p.riffSound, "opcion guardada en el proyecto");
+        }
         if (argc > 1)
         {
-            struct Demo { int preset, riff, root; double bpm; };
-            const Demo demos[] { { 32, 10, 53, 168 }, { 33, 13, 41, 168 }, { 34, 14, 53, 168 }, { 37, 12, 41, 168 }, { 39, 11, 53, 168 },
-                                 { 40, 19, 41, 152 }, { 41, 18, 41, 152 }, { 42, 20, 41, 152 }, { 46, 24, 36, 152 }, { 45, 21, 41, 152 } };
-            int k = 0;
-            for (auto& x : demos)
+            for (int i = 0; i < (int) vr::factoryRiffs().size(); ++i)
             {
-                Rig d; Head hd; hd.play = false; hd.bpm = x.bpm; d.p.setPlayHead (&hd); d.p.loadFactory (x.preset); d.p.loadRiff (x.riff); d.set ("riffOn", 1);
-                const double bar = 240.0 / x.bpm; auto o2 = d.run (bar * 2, { { 0, on (x.root) }, { bar * 1.95, off (x.root) } });
-                wav (dir.getChildFile ("riff-" + String (++k).paddedLeft ('0', 2) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
+                const auto& f = vr::factoryRiffs()[(size_t) i];
+                Rig d; Head hd; hd.play = false; hd.bpm = f.bpm; d.p.setPlayHead (&hd); d.p.loadRiff (i);
+                const double bar = 240.0 / f.bpm; auto o2 = d.run (bar * 2, { { 0, on (f.root) }, { bar * 1.95, off (f.root) } });
+                wav (dir.getChildFile ("riff-" + String (i).paddedLeft ('0', 2) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
             }
         }
     }
