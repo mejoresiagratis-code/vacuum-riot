@@ -194,6 +194,28 @@ int main (int argc, char** argv)
             d.p.riffSound = false; d.p.loadRiff (12); check (std::abs (val ("sFm") - 0.222f) < 1e-3f && val ("riffOn") < 0.5f && d.p.riff.steps[0].load() == vr::parseRiff (".")[0].pack(), "opcion desactivada: solo cambia la frase");
             MemoryBlock sb; d.p.getStateInformation (sb); Rig e; e.p.setStateInformation (sb.getData(), (int) sb.getSize()); check (! e.p.riffSound, "opcion guardada en el proyecto");
         }
+        // Riffs del usuario
+        {
+            const auto tmp = File::createTempFile (".vriff"), tone = File::createTempFile (".wav");
+            Rig a; Head hd; hd.play = false; hd.bpm = 168; a.p.setPlayHead (&hd); a.p.loadRiff (13); a.p.editStep (1, vr::Step::unpack (vr::parseRiff ("7!")[0].pack())); a.set ("sFm", 0.313f); a.run (0.05, { { 0, on (53) } }); a.p.setPlayHead (nullptr);
+            const bool saved = a.p.saveRiff (tmp);
+            auto same = [] (Rig& x, Rig& y) { for (int i = 0; i < vr::kSteps; ++i) if (x.p.riff.steps[(size_t) i] != y.p.riff.steps[(size_t) i]) return false; return true; };
+            auto val = [] (Rig& x, const char* id) { return x.p.apvts.getRawParameterValue (id)->load(); };
+            Rig b; b.set ("output", 0.2f); const float out = val (b, "output");
+            check (saved && b.p.loadRiffFile (tmp) && same (a, b) && std::abs (val (b, "sFm") - 0.313f) < 1e-3f && val (b, "riffOn") > 0.5f && approximatelyEqual (val (b, "output"), out) && approximatelyEqual (val (b, "riffGate"), val (a, "riffGate")), "riff propio: guarda y recupera frase y sonido");
+            check (VacuumRiotProcessor::riffHint (tmp) == "168 bpm  F2", "riff propio: tempo y tecla (" + VacuumRiotProcessor::riffHint (tmp) + ")");
+            b.p.undo(); check (! same (a, b) && std::abs (val (b, "sFm") - 0.313f) > 1e-3f && val (b, "riffOn") < 0.5f, "riff propio: UNDO");
+            Rig c; c.set ("sFm", 0.6f); c.p.riffSound = false; c.p.loadRiffFile (tmp); check (same (a, c) && std::abs (val (c, "sFm") - 0.6f) < 1e-3f && val (c, "riffOn") < 0.5f, "riff propio: solo la frase");
+            Rig l; l.set ("sFm", 0.6f); l.p.setLocked (vr::secScreech, true); l.p.loadRiffFile (tmp); check (same (a, l) && std::abs (val (l, "sFm") - 0.6f) < 1e-3f && l.p.isLocked (vr::secScreech), "riff propio: respeta LOCK");
+            // Con audio importado: viaja en el riff y UNDO devuelve el anterior
+            AudioBuffer<float> t1 (2, 9600), t2 (2, 4800); for (int i = 0; i < 9600; ++i) for (int ch = 0; ch < 2; ++ch) { t1.setSample (ch, i, 0.4f * std::sin (0.05f * (float) i)); if (i < 4800) t2.setSample (ch, i, 0.4f * std::sin (0.09f * (float) i)); }
+            wav (tone, t1, 48000); a.p.loadSample (tone); const auto infoA = a.p.getSampleInfo(); a.p.saveRiff (tmp);
+            Rig s; wav (tone, t2, 48000); s.p.loadSample (tone); const auto infoS = s.p.getSampleInfo();
+            const bool got = s.p.loadRiffFile (tmp) && s.p.getSampleInfo() == infoA && infoA != infoS; s.p.undo(); check (got && s.p.getSampleInfo() == infoS, "riff propio: audio importado y UNDO");
+            a.p.clearSample(); a.p.saveRiff (tmp); s.p.loadRiffFile (tmp); check (s.p.getSampleInfo() == infoS && val (s, "smpOn") < 0.5f, "riff sin audio: conserva el del usuario, apagado");
+            tmp.replaceWithText ("basura"); const float before = val (s, "sFm"); check (! s.p.loadRiffFile (tmp) && ! s.p.loadRiffFile (File()) && VacuumRiotProcessor::riffHint (tmp).isEmpty() && approximatelyEqual (before, val (s, "sFm")), "riff danado rechazado");
+            tmp.deleteFile(); tone.deleteFile();
+        }
         if (argc > 1)
         {
             for (int i = 0; i < (int) vr::factoryRiffs().size(); ++i)

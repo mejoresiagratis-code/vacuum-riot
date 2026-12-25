@@ -142,7 +142,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt;
     juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
                      smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" };
-    std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles;
+    std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles, userRiffs;
+    void saveRiffDialog();
     std::array<juce::TextButton, vr::numLockable> locks;
     ui::Wheel bend, mod;
     juce::MidiKeyboardComponent keys;

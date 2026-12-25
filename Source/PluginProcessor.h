@@ -10,6 +10,7 @@ class VacuumRiotProcessor final : public juce::AudioProcessor
 public:
     VacuumRiotProcessor();
     static juce::File presetFolder();
+    static juce::File riffFolder();
 
     void prepareToPlay (double, int) override;
     void releaseResources() override {}
@@ -54,6 +55,9 @@ public:
     vr::RiffPlayer riff;
     void loadRiff (int index);                       // con riffSound, tambien su preset, RATE y GATE, y lo activa
     std::atomic<bool> riffSound { true };
+    bool saveRiff (const juce::File&) const;         // frase, sonido, tempo y ultima tecla
+    bool loadRiffFile (const juce::File&);           // respeta riffSound y LOCK, igual que los de fabrica
+    static juce::String riffHint (const juce::File&);  // "168 bpm  F2", o "" si no se sabe
     void newRiff();
     void editStep (int index, vr::Step);
     void beginRiffEdit() { pushHistory(); }
@@ -73,7 +77,9 @@ public:
     std::atomic<int> activeVoices { 0 };
 
 private:
-    struct Snapshot { std::vector<float> values; vr::Riff riff; };
+    struct Snapshot { std::vector<float> values; vr::Riff riff; juce::ValueTree audio; };   // audio: solo si la accion cambia la muestra
+    void keepAudioForUndo (const juce::ValueTree& incoming);
+    juce::ValueTree stateTree() const;
     void readPatch (vr::Patch&) const;
     float audition() const;                          // nivel del sonido actual, en dB
     void randomise();

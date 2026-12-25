@@ -53,6 +53,7 @@ En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 16 
 
 - Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa y SLIDE liga con el siguiente.
 - RIFFS ofrece 26 frases de fábrica (rave, makina y hard techno). Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
+- *Save this riff...*, en el menú RIFFS, guarda tu frase con su sonido, el tempo y la última tecla tocada (y el audio importado, si lo hay) en `Documentos/Vacuum Riot Riffs`. Aparece en la columna USER; para borrarla o renombrarla, usa *Open riff folder*.
 - NEW RIFF inventa otra frase sin tocar el sonido.
 - DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí.
 

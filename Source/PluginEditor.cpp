@@ -360,7 +360,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     for (int i = 0; i < vr::numLockable; ++i)
     {
         auto& b = locks[(size_t) i]; b.setButtonText ("LOCK"); b.setClickingTogglesState (true);
-        button (b, "Protege este bloque de NEW RIOT y MUTATE", lb[i]);
+        button (b, "Protege este bloque de NEW RIOT, MUTATE y RIFFS", lb[i]);
         b.setColour (TextButton::buttonOnColourId, ink); b.setColour (TextButton::textColourOnId, mustard); b.getProperties().set ("fs", 13.0);
         b.onClick = [this, i] { proc.setLocked (i, locks[(size_t) i].getToggleState()); };
     }
@@ -534,11 +534,28 @@ void VacuumRiotEditor::showRiffMenu()
         it.shortcutKeyDescription = String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3);
         m.addItem (it);
     }
+    m.addColumnBreak(); m.addSectionHeader ("USER");
+    userRiffs = VacuumRiotProcessor::riffFolder().findChildFiles (File::findFiles, false, "*.vriff"); userRiffs.sort();
+    for (int k = 0; k < jmin (200, userRiffs.size()); ++k)
+    {
+        PopupMenu::Item it (userRiffs[k].getFileNameWithoutExtension()); it.itemID = 2000 + k;
+        it.shortcutKeyDescription = VacuumRiotProcessor::riffHint (userRiffs[k]);
+        m.addItem (it);
+    }
+    m.addItem (1001, "+ Save this riff...");
+    if (! userRiffs.isEmpty()) m.addItem (1002, "Open riff folder");
     m.addColumnBreak(); m.addSectionHeader ("OPTIONS");
     m.addItem (1000, "Load sound + rate", true, proc.riffSound);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
     {
         if (safe != nullptr && res == 1000) { safe->proc.riffSound = ! safe->proc.riffSound; safe->showRiffMenu(); }
+        else if (safe != nullptr && res == 1001) safe->saveRiffDialog();
+        else if (safe != nullptr && res == 1002) VacuumRiotProcessor::riffFolder().startAsProcess();
+        else if (safe != nullptr && res >= 2000)
+        {
+            if (! safe->proc.loadRiffFile (safe->userRiffs[res - 2000])) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", "No se pudo abrir ese riff.");
+            safe->grid.repaint(); safe->refresh();
+        }
         else if (safe != nullptr && res > 0) { safe->proc.loadRiff (res - 1); safe->grid.repaint(); safe->refresh(); }
     });
 }
@@ -584,6 +601,17 @@ void VacuumRiotEditor::loadDialog()
         const auto f = c.getResult(); if (f == File()) return;
         if (! proc.loadPreset (f)) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", u8 ("Ese archivo no es un preset de Vacuum Riot."));
         refresh();
+    });
+}
+void VacuumRiotEditor::saveRiffDialog()
+{
+    const auto dir = VacuumRiotProcessor::riffFolder(); dir.createDirectory();
+    int n = 1; while (dir.getChildFile ("Riff " + String (n) + ".vriff").exists()) ++n;
+    chooser = std::make_unique<FileChooser> ("Guardar riff", dir.getChildFile ("Riff " + String (n) + ".vriff"), "*.vriff");
+    chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& c)
+    {
+        const auto f = c.getResult(); if (f == File()) return;
+        if (! proc.saveRiff (f.withFileExtension ("vriff"))) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", "No se pudo guardar el riff en esa carpeta.");
     });
 }
 void VacuumRiotEditor::sampleDialog()

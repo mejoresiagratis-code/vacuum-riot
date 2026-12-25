@@ -207,6 +207,7 @@ VacuumRiotProcessor::Snapshot VacuumRiotProcessor::snapshot() const
 void VacuumRiotProcessor::restore (const Snapshot& s)
 {
     riff.set (s.riff);
+    if (s.audio.isValid()) sampleFromState (s.audio);
     size_t i = 0;
     for (auto& d : vr::paramDefs()) setParam (d.id, s.values[i++]);
 }
@@ -382,6 +383,7 @@ File VacuumRiotProcessor::writeRiffMidi() const
     out.deleteFile(); FileOutputStream os (out);
     return os.openedOk() && f.writeTo (os) ? out : File();
 }
+File VacuumRiotProcessor::riffFolder() { return File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Vacuum Riot Riffs"); }
 File VacuumRiotProcessor::presetFolder() { return File::getSpecialLocation (File::userDocumentsDirectory).getChildFile ("Vacuum Riot Presets"); }
 
 //==============================================================================
@@ -444,9 +446,9 @@ std::vector<float> VacuumRiotProcessor::getSampleOverview (int points) const
 }
 
 //==============================================================================
-void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
+ValueTree VacuumRiotProcessor::stateTree() const
 {
-    auto t = apvts.copyState();
+    auto t = const_cast<AudioProcessorValueTreeState&> (apvts).copyState();
     const ScopedLock il (infoLock);
     t.setProperty ("version", 1, nullptr);
     t.setProperty ("presetName", presetName, nullptr);
@@ -458,8 +460,22 @@ void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
     t.setProperty ("riff", st.joinIntoString (" "), nullptr);
     t.removeProperty ("sampleData", nullptr); t.removeProperty ("sampleName", nullptr);
     if (sample != nullptr) { t.setProperty ("sampleName", sampleName, nullptr); t.setProperty ("sampleData", var (sampleFlac), nullptr); }
+    return t;
+}
+void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
+{
     MemoryOutputStream os (dest, false);
-    t.writeToStream (os);
+    stateTree().writeToStream (os);
+}
+/** Tras pushHistory(): si lo que entra trae otra muestra, UNDO debe devolver la actual. */
+void VacuumRiotProcessor::keepAudioForUndo (const ValueTree& incoming)
+{
+    const ScopedLock il (infoLock);
+    auto* in = incoming["sampleData"].getBinaryData();
+    if (in != nullptr ? *in == sampleFlac : sample == nullptr) return;
+    ValueTree a ("AUDIO");
+    if (sample != nullptr) { a.setProperty ("sampleName", sampleName, nullptr); a.setProperty ("sampleData", var (sampleFlac), nullptr); }
+    history.back().audio = a;
 }
 void VacuumRiotProcessor::sampleFromState (const ValueTree& t)
 {
@@ -508,6 +524,52 @@ bool VacuumRiotProcessor::loadPreset (const File& f)
     if (! f.loadFileAsData (mb) || mb.getSize() == 0) return false;
     const auto t = ValueTree::readFromData (mb.getData(), mb.getSize());
     if (! t.isValid() || t.getType() != apvts.state.getType()) return false;
-    pushHistory();
+    pushHistory(); keepAudioForUndo (t);
     return restoreTree (t);
+}
+
+//==============================================================================
+bool VacuumRiotProcessor::saveRiff (const File& f) const
+{
+    auto t = stateTree();
+    t.setProperty ("riffBpm", roundToInt (bpm.load()), nullptr); t.setProperty ("riffRoot", lastKey.load(), nullptr);
+    MemoryOutputStream os; t.writeToStream (os);
+    f.getParentDirectory().createDirectory();
+    return f.replaceWithData (os.getData(), os.getDataSize());
+}
+static ValueTree readTree (const File& f)
+{
+    MemoryBlock mb;
+    return f.loadFileAsData (mb) && mb.getSize() > 0 ? ValueTree::readFromData (mb.getData(), mb.getSize()) : ValueTree();
+}
+bool VacuumRiotProcessor::loadRiffFile (const File& f)
+{
+    const auto t = readTree (f);
+    const auto st = StringArray::fromTokens (t["riff"].toString(), " ", "");
+    if (! t.isValid() || t.getType() != apvts.state.getType() || st.size() != vr::kSteps) return false;
+    auto value = [&t] (const vr::ParamDef& d) { const auto v = (float) t.getChildWithProperty ("id", String (d.id)).getProperty ("value", d.def); return std::isfinite (v) ? v : d.def; };
+    pushHistory();
+    for (int i = 0; i < vr::kSteps; ++i) riff.steps[(size_t) i] = vr::Step::unpack (st[i].getIntValue()).pack();
+    const bool sound = riffSound, audio = t["sampleData"].getBinaryData() != nullptr;
+    if (sound && audio) { keepAudioForUndo (t); sampleFromState (t); }
+    bool partial = false;
+    for (auto& d : vr::paramDefs())
+    {
+        const String id (d.id);
+        if (id == "riffLen") { setParam (id, value (d)); continue; }
+        if (! sound || id == "output" || id == "bend") continue;
+        if (d.sec < vr::numLockable && isLocked (d.sec)) { partial = true; continue; }
+        // Sin audio propio, el que tenga cargado el usuario se queda, pero apagado.
+        if (d.sec == vr::secSample && ! audio) { if (id == "smpOn") setParam (id, 0); continue; }
+        setParam (id, id == "riffOn" ? 1.0f : value (d));
+    }
+    if (sound) { if (partial) setName ("Edited", -1); else setName (t.getProperty ("presetName", "User").toString(), (int) t.getProperty ("presetIndex", -1)); }
+    return true;
+}
+String VacuumRiotProcessor::riffHint (const File& f)
+{
+    if (f.getSize() > 256 * 1024) return {};         // lleva audio: no merece la pena leerlo solo para el menu
+    const auto t = readTree (f);
+    if (! t.hasProperty ("riffBpm")) return {};
+    return t["riffBpm"].toString() + " bpm  " + MidiMessage::getMidiNoteName (jlimit (0, 127, (int) t["riffRoot"]), true, true, 3);
 }
