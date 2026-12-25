@@ -95,6 +95,11 @@ jobs:
         with: { path: files, merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          V=${GITHUB_REF_NAME#v}
+          # Un relanzamiento parcial puede perder paquetes: se recuperan de la version si ya estaban
+          for f in "VacuumRiot-$V-Windows-Setup.exe" "VacuumRiot-$V-macOS.pkg" "VacuumRiot-$V-Linux.tar.gz"; do
+            [ -f "files/$f" ] || gh release download "$GITHUB_REF_NAME" -p "$f" -D files || { echo "::error::Falta $f. Relanza todos los trabajos."; exit 1; }
+          done
           (cd files && sha256sum * > SHA256SUMS.txt)
           # Si la version ya se creo desde la web, solo se adjuntan los archivos
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
