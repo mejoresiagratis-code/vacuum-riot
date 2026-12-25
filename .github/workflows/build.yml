@@ -2,15 +2,22 @@ name: build
 on:
   push: { branches: ['**'], tags: ['v*'] }
   workflow_dispatch:
+# Un push nuevo a la misma rama cancela el anterior
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows, os: windows-latest, args: '-A x64' }
-          - { name: macOS, os: macos-latest, args: '-G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' }
-          - { name: Linux, os: ubuntu-latest, args: '-DCMAKE_BUILD_TYPE=Release' }
+        # Dia a dia solo Windows. macOS y Linux, unicamente al publicar una etiqueta vX.Y.Z
+        include: >-
+          ${{ fromJSON(startsWith(github.ref, 'refs/tags/v') && '[
+          { "name": "Windows", "os": "windows-latest", "args": "-A x64" },
+          { "name": "macOS", "os": "macos-latest", "args": "-G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" },
+          { "name": "Linux", "os": "ubuntu-latest", "args": "-DCMAKE_BUILD_TYPE=Release" }
+          ]' || '[{ "name": "Windows", "os": "windows-latest", "args": "-A x64" }]') }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     steps:
@@ -20,6 +27,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libasound2-dev libx11-dev libxinerama-dev libxext-dev libxrandr-dev libxcursor-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+      # Reutiliza JUCE ya compilado. Lo nuestro se recompila siempre: checkout le pone fecha nueva.
+      # Las versiones publicadas se compilan desde cero.
+      - name: Version de la maquina
+        id: img
+        run: echo "v=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        with:
+          path: build
+          key: build-${{ matrix.name }}-${{ steps.img.outputs.v }}-${{ github.sha }}
+          restore-keys: build-${{ matrix.name }}-${{ steps.img.outputs.v }}-
       - name: Compilar
         run: |
           cmake -B build "-DCMAKE_OSX_DEPLOYMENT_TARGET=10.13" $(echo '${{ matrix.args }}')

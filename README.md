@@ -21,7 +21,7 @@ CMake 3.22+ y Visual Studio 2022, Xcode o GCC:
     cmake -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
 
-Para publicar una versión: cambia `VERSION` en `CMakeLists.txt`, escribe `Installer/notas-X.Y.Z.md` y sube la etiqueta `vX.Y.Z`. El flujo compila, prueba, valida y publica.
+Para publicar una versión: cambia `VERSION` en `CMakeLists.txt`, escribe `Installer/notas-X.Y.Z.md` y sube la etiqueta `vX.Y.Z`. El flujo compila, prueba, valida y publica para Windows, macOS y Linux. Los demás cambios se compilan solo en Windows.
 
 ## Cómo suena por dentro
 
