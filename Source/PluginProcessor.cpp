@@ -259,15 +259,24 @@ void VacuumRiotProcessor::stepPreset (int delta)
 void VacuumRiotProcessor::mutate()
 {
     pushHistory();
-    for (auto& d : vr::paramDefs())
+    // Cada intento parte del sonido original. Se descartan las variaciones claramente mas flojas.
+    const auto base = snapshot();
+    const float floorDb = jmin (-20.0f, audition() - 1.0f);
+    for (int attempt = 0; attempt < 6; ++attempt)
     {
-        if (d.sec >= vr::numLockable || isLocked (d.sec)) continue;
-        auto* p = apvts.getParameter (d.id);
-        if (! d.choices.isEmpty()) { if (rng.nextFloat() < 0.15f) setParam (d.id, (float) rng.nextInt (d.choices.size())); continue; }
-        const float amount = String (d.id) == "blend" ? 0.10f : 0.13f;
-        const float delta = amount * (rng.nextFloat() + rng.nextFloat() + rng.nextFloat() - 1.5f) * 1.6f;
-        const float lo = jmin (p->getValue(), p->convertTo0to1 (d.lo)), hi = jmax (p->getValue(), p->convertTo0to1 (d.hi));
-        setParam (d.id, p->convertFrom0to1 (jlimit (lo, hi, p->getValue() + delta)));
+        size_t k = 0;
+        for (auto& d : vr::paramDefs())
+        {
+            const float from = base.values[k++];
+            if (d.sec >= vr::numLockable || isLocked (d.sec)) continue;
+            auto* p = apvts.getParameter (d.id);
+            if (! d.choices.isEmpty()) { setParam (d.id, rng.nextFloat() < 0.15f ? (float) rng.nextInt (d.choices.size()) : from); continue; }
+            const float amount = String (d.id) == "blend" ? 0.10f : 0.13f, x = p->convertTo0to1 (from);
+            const float delta = amount * (rng.nextFloat() + rng.nextFloat() + rng.nextFloat() - 1.5f) * 1.6f;
+            const float lo = jmin (x, p->convertTo0to1 (d.lo)), hi = jmax (x, p->convertTo0to1 (d.hi));
+            setParam (d.id, p->convertFrom0to1 (jlimit (lo, hi, x + delta)));
+        }
+        if (audition() > floorDb) break;
     }
     auto n = getPresetName();
     setName (n.endsWith ("*") ? n : n + " *", -1);

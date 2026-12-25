@@ -141,8 +141,8 @@ int main (int argc, char** argv)
         r.p.setLocked (vr::secHoover, false); int quiet = 0; float mn = 9; double worst = 0;
         for (int i = 0; i < 150; ++i) { const auto t0 = Time::getMillisecondCounterHiRes(); r.p.chaos(); worst = jmax (worst, Time::getMillisecondCounterHiRes() - t0); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = loudest (b, 48000); mn = jmin (mn, v); quiet += v < -20.0f || ! finite (b); }
         check (quiet == 0, "150 sonidos generados, el mas flojo " + String (mn, 1) + " dB, generar tarda como mucho " + String (worst, 0) + " ms");
-        quiet = 0; for (int i = 0; i < 60; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
-        check (quiet == 0, "60 mutaciones audibles");
+        quiet = 0; for (int i = 0; i < 300; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
+        check (quiet == 0, "300 mutaciones audibles");
     }
     // 8b. Riff
     {
