@@ -164,7 +164,7 @@ int main (int argc, char** argv)
         MemoryBlock mb; r.p.getStateInformation (mb); Rig z; z.p.setStateInformation (mb.getData(), (int) mb.getSize());
         bool same = true; for (int i = 0; i < vr::kSteps; ++i) same = same && z.p.riff.steps[(size_t) i] == r.p.riff.steps[(size_t) i]; check (same, "riff guardado en el proyecto");
         const auto f = r.p.writeRiffMidi(); FileInputStream is (f); MidiFile mf; const bool rd = mf.readFrom (is); int notes = 0; if (rd) for (auto* e : *mf.getTrack (0)) notes += e->message.isNoteOn(); check (rd && notes == 4, "exportar MIDI: " + String (notes) + " notas");
-        bool ok = true; for (int i = 0; i < 200; ++i) { r.p.newRiff(); int c = 0; for (auto& s : r.p.riff.get()) c += s.on; ok = ok && c >= 4; } check (ok, "200 riffs generados con contenido");
+        int sparse = 0; for (int i = 0; i < 20000; ++i) { r.p.newRiff(); int c = 0; for (auto& s : r.p.riff.get()) c += s.on; sparse += c < 4; } check (sparse == 0, "20000 riffs generados, con menos de 4 notas: " + String (sparse));
         r.p.undo();
         // Un estado de la 1.0 no tiene parametros ni pasos de riff
         Rig old; old.set ("sFm", 0.77f); MemoryBlock ob; old.p.getStateInformation (ob); auto t = ValueTree::readFromData (ob.getData(), ob.getSize());

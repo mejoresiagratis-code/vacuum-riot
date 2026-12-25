@@ -332,8 +332,13 @@ void VacuumRiotProcessor::newRiff()
         return s;
     };
     vr::Riff n;
-    for (int i = 0; i < vr::kSteps; ++i) n[(size_t) i] = i < motif || rng.nextFloat() < (i >= 12 ? 0.6f : 0.15f) ? make (i) : n[(size_t) (i % motif)];
-    n[0].on = true; n[0].semi = 0;
+    int notes = 0;
+    for (int attempt = 0; attempt < 50 && notes < 5; ++attempt)      // descarta frases casi vacias
+    {
+        for (int i = 0; i < vr::kSteps; ++i) n[(size_t) i] = i < motif || rng.nextFloat() < (i >= 12 ? 0.6f : 0.15f) ? make (i) : n[(size_t) (i % motif)];
+        n[0].on = true; n[0].semi = 0;
+        notes = 0; for (auto& s : n) notes += s.on;
+    }
     riff.set (n);
 }
 File VacuumRiotProcessor::writeRiffMidi() const
