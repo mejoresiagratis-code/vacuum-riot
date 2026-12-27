@@ -12,7 +12,7 @@ VacuumRiotProcessor::VacuumRiotProcessor()
     VR_P(blend) VR_P(sweep) VR_P(glide) VR_P(voices) VR_P(hDetune) VR_P(hPulse) VR_P(hSub) VR_P(hChorus) VR_P(hPitch) VR_P(hMode)
     VR_P(sFm) VR_P(sTone) VR_P(sReso) VR_P(sDrive) VR_P(sMove) VR_P(sRate) VR_P(sPitch) VR_P(sMode)
     VR_P(attack) VR_P(decay) VR_P(sustain) VR_P(release) VR_P(dist) VR_P(delay) VR_P(dTime) VR_P(reverb) VR_P(output)
-    VR_P(smpOn) VR_P(smpVol) VR_P(smpA) VR_P(smpD) VR_P(smpS) VR_P(smpR) VR_P(smpDrive) VR_P(smpSweep) VR_P(smpMode) VR_P(smpTime) VR_P(bend) VR_P(riffOn) VR_P(riffRate) VR_P(riffLen) VR_P(riffGate) VR_P(lowCut) VR_P(duck)
+    VR_P(smpOn) VR_P(smpVol) VR_P(smpA) VR_P(smpD) VR_P(smpS) VR_P(smpR) VR_P(smpDrive) VR_P(smpSweep) VR_P(smpMode) VR_P(smpTime) VR_P(bend) VR_P(riffOn) VR_P(riffRate) VR_P(riffLen) VR_P(riffGate) VR_P(lowCut) VR_P(duck) VR_P(buzz) VR_P(buzzRate) VR_P(buzzMode)
     #undef VR_P
     uiMidi.reset (44100);
     riff.set (vr::parseRiff (vr::factoryRiffs()[2].notes));
@@ -60,6 +60,8 @@ void VacuumRiotProcessor::readPatch (vr::Patch& p) const
     p.sFm = f (r.sFm); p.sTone = f (r.sTone); p.sReso = f (r.sReso); p.sDrive = f (r.sDrive); p.sMove = f (r.sMove); p.sPitch = f (r.sPitch); p.sMode = i (r.sMode);
     p.moveHz = rates[jlimit (0, 7, i (r.sRate))] * beat;
     p.a = f (r.attack); p.d = f (r.decay); p.s = f (r.sustain); p.r = f (r.release);
+    static constexpr float buzzes[] { 4, 8, 32.0f / 3, 16, 64.0f / 3 };      // ciclos por negra
+    p.buzz = f (r.buzz); p.buzzHz = buzzes[jlimit (0, 4, i (r.buzzRate))] * beat; p.buzzMode = i (r.buzzMode);
     p.dist = f (r.dist); p.delay = f (r.delay); p.reverb = f (r.reverb);
     p.delaySec = times[jlimit (0, 5, i (r.dTime))] / beat;
     while (p.delaySec > 2.0f) p.delaySec *= 0.5f;                            // tempos muy lentos
@@ -322,7 +324,7 @@ void VacuumRiotProcessor::randomise()
         const String id (d.id);
         if (! d.choices.isEmpty()) { setParam (id, (float) (id == "sRate" && rng.nextFloat() < 0.35f ? 0 : (int) d.lo + rng.nextInt ((int) (d.hi - d.lo) + 1))); continue; }
         if (id == "blend") { const float z = rng.nextFloat(); setParam (id, z < 0.3f ? 0.0f : z < 0.6f ? 1.0f : rng.nextFloat()); continue; }
-        if (id == "glide" && rng.nextFloat() < 0.6f) { setParam (id, 0); continue; }
+        if ((id == "glide" || id == "buzz") && rng.nextFloat() < 0.6f) { setParam (id, 0); continue; }
         auto* p = apvts.getParameter (id);
         const float lo = p->convertTo0to1 (d.lo), hi = p->convertTo0to1 (d.hi);
         setParam (id, p->convertFrom0to1 (lo + rng.nextFloat() * (hi - lo)));
@@ -355,6 +357,7 @@ void VacuumRiotProcessor::newRiff()
         s.on = beat ? rng.nextFloat() < 0.85f : rng.nextFloat() < density;
         s.semi = rng.nextFloat() < (beat ? 0.75f : 0.4f) ? 0 : scale[rng.nextInt (6)] - (rng.nextFloat() < 0.12f ? 12 : 0);
         s.accent = rng.nextFloat() < (beat ? 0.6f : 0.15f); s.slide = s.on && rng.nextFloat() < slides;
+        s.ghost = ! beat && ! s.accent && rng.nextFloat() < 0.2f;
         return s;
     };
     vr::Riff n;
@@ -382,7 +385,7 @@ File VacuumRiotProcessor::writeRiffMidi() const
         const bool tie = a.slide && nx.on && i + 1 < len;
         // Las ligadas se solapan un poco; si repite la misma nota no puede solaparse.
         const double off = t * (i + (tie ? (nx.semi == a.semi ? 1.0 : 1.1) : jmin (gate, 0.98)));
-        q.addEvent (MidiMessage::noteOn (1, n, (uint8) (a.accent ? 120 : 84)), t * i); q.addEvent (MidiMessage::noteOff (1, n), off);
+        q.addEvent (MidiMessage::noteOn (1, n, (uint8) (a.accent ? 120 : a.ghost ? 36 : 84)), t * i); q.addEvent (MidiMessage::noteOff (1, n), off);
     }
     q.updateMatchedPairs();
     q.addEvent (MidiMessage::endOfTrack(), jmax (t * len, q.getEndTime()));

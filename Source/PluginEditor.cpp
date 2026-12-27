@@ -39,7 +39,7 @@ void Look::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos,
     const auto b = Rectangle<int> (x, y, w, h).toFloat();
     const float R = jmin (b.getWidth(), b.getHeight()) * 0.5f - 1.0f;
     const auto c = b.getCentre();
-    const bool big = R > 60;
+    const bool big = R > 50;
     const float ring = big ? 11.0f : 4.0f, rA = R - ring * 0.5f, ang = a0 + pos * (a1 - a0);
     const auto arcCol = s.findColour (Slider::rotarySliderFillColourId), base = s.findColour (Slider::rotarySliderOutlineColourId);
     auto arc = [&] (float f, float t, Colour col) { Path p; p.addCentredArc (c.x, c.y, rA, rA, 0, f, t, true); g.setColour (col); g.strokePath (p, PathStrokeType (ring)); };
@@ -231,7 +231,7 @@ void StepGrid::paint (Graphics& g)
         g.setColour (paper.withAlpha (0.16f * dim)); g.fillRect (x + 3, mid - 0.5f, w - 6, 1.0f);
         if (s.on)
         {
-            const auto c = (s.accent ? orange.brighter (0.15f) : mustard).withMultipliedAlpha (dim);
+            const auto c = (s.accent ? orange.brighter (0.15f) : s.ghost ? mustard.withAlpha (0.45f) : mustard).withMultipliedAlpha (dim);
             g.setColour (c.withMultipliedAlpha (0.35f)); g.fillRect (x + 4, jmin (y, mid), w - 8, std::abs (y - mid));
             g.setColour (c); g.fillRoundedRectangle (x + 3, y - 3, w - 6, 6, 2);
             g.setFont (label (13)); g.setColour (paper.withAlpha (dim));
@@ -243,7 +243,7 @@ void StepGrid::paint (Graphics& g)
             g.setColour (on ? c.withMultipliedAlpha (dim) : paper.withAlpha (0.08f * dim)); g.fillRoundedRectangle (b, 2);
             g.setFont (label (11)); g.setColour (on ? ink.withAlpha (dim) : paper.withAlpha (0.45f * dim)); g.drawText (t, b, Justification::centred);
         };
-        cell (ph, s.accent, orange.brighter (0.15f), "ACC"); cell (ph + rowH, s.slide, Colour (0xff4fc3c4), "SLIDE");
+        cell (ph, s.accent || s.ghost, s.ghost ? paper.withAlpha (0.6f) : orange.brighter (0.15f), s.ghost ? "GHOST" : "ACC"); cell (ph + rowH, s.slide, Colour (0xff4fc3c4), "SLIDE");
     }
 }
 void StepGrid::mouseDown (const MouseEvent& e)
@@ -252,7 +252,9 @@ void StepGrid::mouseDown (const MouseEvent& e)
     cur = stepAt (e.x); dragged = false; start = vr::Step::unpack (p.riff.steps[(size_t) cur].load());
     const int ph = getHeight() - 2 * rowH;
     if (e.y < ph) return;
-    auto s = start; (e.y < ph + rowH ? s.accent : s.slide) ^= true;
+    auto s = start;
+    if (e.y >= ph + rowH) s.slide = ! s.slide;
+    else { const bool acc = s.accent, gh = s.ghost; s.accent = ! acc && ! gh; s.ghost = acc; }      // normal > ACC > GHOST > normal
     p.editStep (cur, s); cur = -1; repaint();
 }
 void StepGrid::mouseDrag (const MouseEvent& e)
@@ -293,9 +295,10 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     knob ("hChorus", "CHORUS", mustard, pc, "Chorus estéreo de dos retardos", x + 225, y, 74, 84);
     knob ("hPitch",  "PITCH",  mustard, pc, "Recorrido del barrido de tono (hasta 24 semitonos)", x + 300, y, 74, 84);
     // MOTION
-    knob ("blend", "BLEND", orange, ink, "Mezcla entre los dos motores: izquierda hoover, derecha screech", rMotion.getX() + 29, rMotion.getY() + 6, 154, 160);
-    knob ("sweep", "SWEEP TIME", orange, ink, "Duración del barrido de tono de ambos motores", rMotion.getX() + 14, rMotion.getY() + 164, 88, 62);
-    knob ("glide", "GLIDE", orange, ink, "Portamento entre notas", rMotion.getX() + 110, rMotion.getY() + 164, 88, 62);
+    knob ("blend", "BLEND", orange, ink, "Mezcla entre los dos motores: izquierda hoover, derecha screech", rMotion.getX() + 29, rMotion.getY() + 4, 154, 138);
+    knob ("sweep", "SWEEP", orange, ink, "Duración del barrido de tono de ambos motores. También marca cuánto tarda BUZZ en aparecer o frenar", rMotion.getX() + 10, rMotion.getY() + 141, 64, 60);
+    knob ("glide", "GLIDE", orange, ink, "Portamento entre notas", rMotion.getX() + 74, rMotion.getY() + 141, 64, 60);
+    knob ("buzz", "BUZZ", orange, ink, "Vibración muy rápida del tono: el zumbido de los pitos de makina", rMotion.getX() + 138, rMotion.getY() + 141, 64, 60);
     // SCREECH
     x = rScreech.getX() + 7;
     const int kw = 63;
@@ -326,7 +329,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
                           { "smpSweep", "SWEEP", "Recorrido del barrido de tono, en semitonos" }, { "smpTime", "TIME", "Duración del barrido de tono" } };
     for (int i = 0; i < 8; ++i) knob (sm[i][0], sm[i][1], mustard, pc, sm[i][2], x + i * 75, y, 74, 80);
 
-    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &bend, &mod, &keys }) content.addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &buzzRate, &buzzMode, &bend, &mod, &keys }) content.addAndMakeVisible (c);
     scopeH.setBounds (rHoover.getX() + 14, rHoover.getY() + 46, rHoover.getWidth() - 28, 86);
     scopeS.setBounds (rScreech.getX() + 14, rScreech.getY() + 46, rScreech.getWidth() - 28, 86);
     hMode.setBounds (rHoover.getRight() - 172, rHoover.getBottom() - 33, 162, 24);
@@ -341,6 +344,8 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
         a = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, id, c);
     };
     combo (rate, "sRate", "Ritmo del movimiento: libre o sincronizado al tempo", { rScreech.getX() + 100, rScreech.getBottom() - 33, 76, 24 }, rateAtt);
+    combo (buzzRate, "buzzRate", "Velocidad de BUZZ, al tempo del proyecto", { rMotion.getX() + 14, rMotion.getY() + 204, 88, 24 }, buzzRateAtt);
+    combo (buzzMode, "buzzMode", "STEADY: fijo. SWELL: aparece al mantener la nota. BRAKE: frena", { rMotion.getX() + 106, rMotion.getY() + 204, 94, 24 }, buzzModeAtt);
     combo (dTime, "dTime", "Tiempo del delay", { rFx.getX() + 148, rFx.getY() + 60, 64, 24 }, dTimeAtt);
 
     // Cabecera
@@ -380,7 +385,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
 
     // Riff
     const int rx = rSmp.getX(), ry = rSmp.getY();
-    grid.setBounds (rx + 14, ry + 46, 832, 92); grid.setTooltip (u8 ("Arrastra en vertical para cambiar el tono, haz clic para activar o silenciar. ACC acentúa y SLIDE liga con el paso siguiente")); content.addAndMakeVisible (grid);
+    grid.setBounds (rx + 14, ry + 46, 832, 92); grid.setTooltip (u8 ("Arrastra en vertical para cambiar el tono, haz clic para activar o silenciar. ACC acentúa; otro clic lo convierte en GHOST, una nota fantasma muy floja. SLIDE liga con el paso siguiente")); content.addAndMakeVisible (grid);
     riffOn.setBounds (rx + 228, ry + 14, 84, 24); content.addAndMakeVisible (riffOn);
     combo (riffRate, "riffRate", "Valor de cada paso", { rx + 372, ry + 14, 76, 24 }, riffRateAtt); content.addAndMakeVisible (riffRate);
     button (riffMenu, "Riffs de fábrica, con su sonido y velocidad. Los bloques con LOCK no cambian", { rx + 462, ry + 12, 84, 28 });

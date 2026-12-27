@@ -7,9 +7,9 @@ namespace vr
 {
 constexpr int kSteps = 16;
 
-struct Step { bool on = true, accent = false, slide = false; int semi = 0;
-    int pack() const noexcept { return (on ? 1 : 0) | (accent ? 2 : 0) | (slide ? 4 : 0) | ((semi + 12) << 3); }
-    static Step unpack (int v) noexcept { Step s; s.on = v & 1; s.accent = v & 2; s.slide = v & 4; s.semi = std::min (24, std::max (0, v >> 3)) - 12; return s; } };
+struct Step { bool on = true, accent = false, slide = false, ghost = false; int semi = 0;
+    int pack() const noexcept { return (on ? 1 : 0) | (accent ? 2 : 0) | (slide ? 4 : 0) | ((semi + 12) << 3) | (ghost ? 256 : 0); }
+    static Step unpack (int v) noexcept { Step s; s.on = v & 1; s.accent = v & 2; s.slide = v & 4; s.semi = std::min (24, (v >> 3) & 31) - 12; s.ghost = (v & 256) && ! s.accent; return s; } };
 using Riff = std::array<Step, kSteps>;
 
 /** Reloj del secuenciador. Dispara notas en el motor mientras haya una tecla pulsada. */
@@ -65,7 +65,9 @@ public:
             if (st.on)
             {
                 const int n = std::min (127, std::max (0, held[nHeld - 1] + st.semi));
-                const float v = st.accent ? std::min (1.0f, vel[nHeld - 1] + 0.2f) : 0.7f * vel[nHeld - 1];
+                float v = st.accent ? std::min (1.0f, vel[nHeld - 1] + 0.2f) : 0.7f * vel[nHeld - 1];
+                // La voz suena a 0.35 + 0.65 v: la fantasma queda unos 10 dB por debajo de la nota normal.
+                if (st.ghost) v = (0.3f * (0.35f + 0.65f * v) - 0.35f) / 0.65f;
                 slideNow = tie;
                 if (! tie && old >= 0) e.noteOff (old);
                 if (! (tie && old == n)) { e.noteOn (n, v); if (tie) e.noteOff (old); }
@@ -84,10 +86,10 @@ private:
 
 /** preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
 struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; };
-/** Notacion: semitono, "." silencio, "!" acento, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 42>& factoryRiffs()
+/** Notacion: semitono, "." silencio, "!" acento, "?" nota fantasma, "~" liga con el siguiente. */
+inline const std::array<NamedRiff, 60>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 42> r { {
+    static const std::array<NamedRiff, 60> r { {
         { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
         { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
         { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
@@ -129,7 +131,25 @@ inline const std::array<NamedRiff, 42>& factoryRiffs()
         { "HARD TECHNO", "Tresillo Animal", 12, "0! . 0 . 0!~ 12 0! . 0 1! . 0", "FM Animal", 2, 0.6f, 41, 152 },
         { "HARD TECHNO", "Rafaga", 12, "0! 0 0 . . . 0! 0 1 . . .", "Dos Octavas", 4, 0.55f, 41, 150 },
         { "HARD TECHNO", "Pregunta Sucia", 16, "0! . . 0~ 12 . . . 1! . . 0~ -12 . . .", "Sierra Cruda", 3, 0.75f, 41, 152 },
-        { "HARD TECHNO", "Tritono", 16, ". . 0! . . . 0 . . . 1! . . . 0~ 6", "Alarma Larga", 3, 0.9f, 41, 148 } } };
+        { "HARD TECHNO", "Tritono", 16, ". . 0! . . . 0 . . . 1! . . . 0~ 6", "Alarma Larga", 3, 0.9f, 41, 148 },
+        { "MAKINA", "Galopa Invertida", 16, "0! 0 0!~ 0 0! 0 0~ 0 0! 0 0!~ 0 3! 3 0~ 0", "Pito Granulado", 3, 0.8f, 60, 170 },
+        { "MAKINA", "Saltillo", 16, "0!~ 0~ 0 0 3!~ 3~ 3 0 0!~ 0~ 0 0 5!~ 5~ 5 3", "Pito Motor", 3, 0.8f, 60, 168 },
+        { "MAKINA", "Pito Combinado", 16, "0! 0 0~ 0 12! 12 0~ 0 0!~ 0 0 0 7!~ 7 12~ 12", "Pito Nasal", 3, 0.75f, 60, 170 },
+        { "MAKINA", "Octavas Old School", 16, "0!~ 0 12~ 12 0!~ 0 12~ 12 0!~ 0 12~ 12 0! 12 0 12", "Buzz Old School", 3, 0.75f, 53, 165 },
+        { "MAKINA", "Pedal", 16, "0 12! 0 10! 0 7! 0 8! -4 8! -4 7! -2 5! -2 3!", "Muro Moderno", 1, 0.92f, 53, 170 },
+        { "MAKINA", "Tres Tres Dos", 16, "12! 7 0 12! 7 0 12! 7 10! 5 -2 10! 5 -2 10! 3", "Pluck de Arpegio", 1, 0.9f, 60, 168 },
+        { "MAKINA", "Contra Cortada", 16, ". . 0!~ 0 . . 0 0 . . 0! 0 0 . 0!~ 0", "Contra Distorsionada", 3, 0.75f, 41, 170 },
+        { "MAKINA", "Piano de Cierre", 16, "0! . 12 . 10 . 0! . 12 . 0! 7 . 0! 12 .", "Stab de Piano", 3, 0.8f, 53, 170 },
+        { "MAKINA", "Entrada Tarde", 16, ". . 12!~ 12 10 8 . 7 . 5!~ 5 3 . 2 3 .", "Lead con Vibrato", 1, 0.9f, 53, 165 },
+        { "MAKINA", "Anacrusa", 16, "7!~ 7~ 7 . 3 5 7 . 8!~ 8 7 5 . -2 0 3", "Lead con Vibrato", 1, 0.9f, 53, 168 },
+        { "HARD TECHNO", "Rodante Fantasma", 16, ". 0? 0! 0! . 0? 0! 0! . 0? 0! 0! . 0? 0! 1", "Rodante Sucio", 3, 0.7f, 41, 150 },
+        { "HARD TECHNO", "Trote", 16, ". 0? 0! 0? . 0 0! 0? . 0? 0! 0 . 0? 12! 0?", "Sierra Rodante", 3, 0.7f, 41, 152 },
+        { "HARD TECHNO", "Gancho Cortado", 16, "0!~ 0 . 0!~ 0~ 0 . . 0!~ 0~ 0 . 1!~ 1 . 12?", "Grito Industrial", 3, 0.85f, 53, 152 },
+        { "HARD TECHNO", "Puerta Rota", 16, "0! . . 0 0? 0 0! . 0 0? 0! 0 0? 0 1! .", "Puerta Oxidada", 3, 0.6f, 41, 150 },
+        { "HARD TECHNO", "Freno a Contra", 16, ". . 0!~ 0 . . 0!~ 0 . . 0!~ 0 . 12? 0! 1", "Screech Frenado", 3, 0.85f, 53, 155 },
+        { "HARD TECHNO", "Galopa Industrial", 16, "0!~ 0 0? 0 0!~ 0 0? 1 0!~ 0 0? 0 6!~ 6 3? 1", "Pito Industrial", 3, 0.75f, 53, 155 },
+        { "HARD TECHNO", "Tres por Cuatro", 16, "0! 0? 12 0! 0? 12 0! 0? 1 0! 0? 12 0! 0? 3 1", "Zumbido", 3, 0.6f, 41, 152 },
+        { "HARD TECHNO", "Sirena Motor", 16, "0!~ 0~ 0~ 0 . . 1!~ 1~ 1~ 1 . . 6!~ 6~ 3~ 1", "Alarma Motor", 1, 0.9f, 53, 148 } } };
     return r;
 }
 inline Riff parseRiff (const char* p)
@@ -142,7 +162,7 @@ inline Riff parseRiff (const char* p)
         Step s; s.semi = 0;
         if (*p == '.') { s.on = false; ++p; }
         else { const bool neg = *p == '-'; if (neg) ++p; while (*p >= '0' && *p <= '9') s.semi = s.semi * 10 + (*p++ - '0'); if (neg) s.semi = -s.semi; }
-        for (; *p == '!' || *p == '~'; ++p) (*p == '!' ? s.accent : s.slide) = true;
+        for (; *p == '!' || *p == '~' || *p == '?'; ++p) (*p == '!' ? s.accent : *p == '?' ? s.ghost : s.slide) = true;
         r[(size_t) i++] = s;
     }
     for (; i < kSteps; ++i) r[(size_t) i].on = false;

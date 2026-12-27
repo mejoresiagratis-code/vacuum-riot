@@ -138,8 +138,8 @@ private:
     ui::Segments hMode, sMode, voices, smpMode, smpOn, riffOn;
     ui::StepGrid grid;
     ui::MidiDrag midiDrag;
-    juce::ComboBox rate, dTime, riffRate;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt;
+    juce::ComboBox rate, dTime, riffRate, buzzRate, buzzMode;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt, buzzRateAtt, buzzModeAtt;
     juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
                      smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" };
     std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles, userRiffs;

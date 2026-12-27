@@ -22,6 +22,9 @@ inline const std::vector<ParamDef>& paramDefs()
         { "blend",   "Blend",            secMotion,  uPercent, 0, 1, 0.35f, 0, 0.0f, 1.0f },
         { "sweep",   "Sweep Time",       secMotion,  uSeconds, 0.02f, 2.0f, 0.35f, 0.35f, 0.08f, 0.9f },
         { "glide",   "Glide",            secMotion,  uSeconds, 0, 1.0f, 0, 0.15f, 0, 0.12f },
+        { "buzz",    "Buzz",             secMotion,  uPercent, 0, 1, 0, 0, 0.1f, 0.55f },
+        { "buzzRate","Buzz Rate",        secMotion,  uCount, 0, 4, 2, 0, 0, 4, { "1/16", "1/32", "1/64D", "1/64", "1/128D" } },
+        { "buzzMode","Buzz Mode",        secMotion,  uCount, 0, 2, 0, 0, 0, 2, { "STEADY", "SWELL", "BRAKE" } },
         { "voices",  "Voice Mode",       secNone,    uCount, 0, 2, 0, 0, 0, 2, { "POLY", "MONO", "LEGATO" } },
 
         { "hDetune", "Hoover Detune",    secHoover,  uPercent, 0, 1, 0.45f, 0, 0.2f, 0.85f },

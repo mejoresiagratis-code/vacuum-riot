@@ -14,6 +14,7 @@ struct Patch
     float hDetune = 0.4f, hPulse = 0.5f, hSub = 0.5f, hChorus = 0.5f, hPitch = 0.3f; int hMode = 2;   // 0 baja, 1 sube, 2 aullido
     float sFm = 0.4f, sTone = 0.5f, sReso = 0.5f, sDrive = 0.5f, sMove = 0.4f, sPitch = 0.0f; int sMode = 0;
     float moveHz = 0;                 // 0 = libre
+    float buzz = 0, buzzHz = 30; int buzzMode = 0;   // vibracion rapida del tono: 0 fija, 1 aparece, 2 frena
     float sweep = 0.3f, glide = 0;    // segundos
     int   voiceMode = 0;              // 0 poly, 1 mono, 2 legato
     float a = 0.002f, d = 0.5f, s = 0.8f, r = 0.2f;
@@ -45,7 +46,7 @@ public:
         pitch = p.glide > 0.001f && glideFrom >= 0 ? (wasSilent || retrig ? glideFrom : pitch) : (float) n;
         if (retrig || wasSilent)
         {
-            t = 0; tOff = -1; movePh = 0;
+            t = 0; tOff = -1; movePh = buzzPh = 0;
             env.on();
             if (p.smpOn && haveSample) { smpPos = 0; smpEnv.on(); } else { smpEnv.kill(); smpPos = -1; }
         }
@@ -154,7 +155,15 @@ private:
         movePh = wrap01 (movePh + mHz * dt);
         vibPh  = wrap01 (vibPh + 5.8f * dt);
         const float vib = 0.35f * mod * std::sin (2.0f * kPi * vibPh);
-        const float base = 440.0f * semis (pitch + bend + vib - 69.0f);
+        // --- buzz: el gesto del pito. SWEEP marca cuanto tarda en aparecer o en frenar.
+        float bz = 0;
+        if (p.buzz > 0.001f)
+        {
+            const float x = std::min (1.0f, t / std::max (0.01f, p.sweep));
+            buzzPh = wrap01 (buzzPh + p.buzzHz * (p.buzzMode == 2 ? 1.0f - 0.75f * smoothstep (x) : 1.0f) * dt);
+            bz = 12.0f * p.buzz * p.buzz * (p.buzzMode == 1 ? x * x : 1.0f) * std::sin (2.0f * kPi * buzzPh);
+        }
+        const float base = 440.0f * semis (pitch + bend + vib + bz - 69.0f);
 
         // --- hoover
         const float hf = base * semis (pitchEnv (p.hPitch, p.hMode, p.sweep));
@@ -200,7 +209,7 @@ private:
 
     float ph[kUnison] {}, inc[kUnison] {}, width[kUnison] {}, lev[kUnison] {}, panL[kUnison] {}, panR[kUnison] {}, pwmPh[kUnison] {};
     float pulPh = 0, subPh = 0, pulW = 0.5f, cPh = 0, mPh = 0, sInc = 0, mInc = 0, fmIdx = 0, preGain = 1, postGain = 1, bpGain = 0, form = 0;
-    float movePh = 0, vibPh = 0, t = 0, tOff = -1; int ctl = 0;
+    float movePh = 0, vibPh = 0, buzzPh = 0, t = 0, tOff = -1; int ctl = 0;
     OnePole toneL, toneR, airL, airR, hpS; Svf f1, f2; AdaaTanh dA, dB;
 };
 

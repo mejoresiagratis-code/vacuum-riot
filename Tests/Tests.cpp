@@ -217,6 +217,22 @@ int main (int argc, char** argv)
             check (std::abs (e.p.apvts.getRawParameterValue ("lowCut")->load() - 150) < 1 && std::abs (e.p.apvts.getRawParameterValue ("duck")->load() - 0.65f) < 1e-3f, "LOW CUT y DUCK guardados en el proyecto");
             check (d.p.apvts.getParameter ("lowCut")->getText (0, 32) == "OFF" && d.p.apvts.getParameter ("lowCut")->getCurrentValueAsText() == "150 Hz", "LOW CUT muestra OFF y Hz");
         }
+        // Notas fantasma y BUZZ
+        {
+            bool pack = true; for (int v = 0; v < 512; ++v) { const auto x = vr::Step::unpack (v); pack = pack && vr::Step::unpack (x.pack()).pack() == x.pack() && ! (x.accent && x.ghost); }
+            const auto g = vr::parseRiff ("0 0? 12!");
+            check (pack && g[1].ghost && ! g[0].ghost && g[2].accent && vr::Step::unpack (97).pack() == 97 && ! vr::Step::unpack (97).ghost, "GHOST: se guarda y los riffs antiguos no cambian");
+            Rig d; prep (d); d.p.riff.set (vr::parseRiff ("0 . 0? . 0! . . .")); d.set ("riffLen", 8); d.set ("decay", 5); auto o2 = d.run (1.0, { { 0, on (57, 0.8f) } });
+            auto at = [&] (int step) { return Decibels::gainToDecibels (rms (o2, 0.125 * step + 0.02, 0.125 * step + 0.055, 48000)); };
+            check (at (2) < at (0) - 8 && at (4) > at (0) + 1 && at (2) > -45, "GHOST mas floja que normal, y normal que ACC (" + String (at (2) - at (0), 1) + " / " + String (at (4) - at (0), 1) + " dB)");
+            // Recorrido del tono: periodos entre cruces por cero de una senal casi senoidal
+            auto spread = [&] (float amount, int mode, double a, double z) { Rig q; for (auto* n : { "sFm", "sReso", "sDrive", "sMove", "sPitch", "delay", "reverb", "dist" }) q.set (n, 0); q.set ("blend", 1); q.set ("sTone", 0.3f); q.set ("sustain", 1); q.set ("sweep", 0.5f); q.set ("buzz", amount); q.set ("buzzMode", (float) mode); q.set ("buzzRate", 1);
+                auto w = q.run (1.5, { { 0.3, on (81) } });   // tras asentarse BLEND
+                std::vector<float> f0; double prev = -1; for (int i = (int) ((0.3 + a) * 48000); i < (int) ((0.3 + z) * 48000); ++i) { const float u = w.getSample (0, i - 1), v = w.getSample (0, i); if (u < 0 && v >= 0) { const double c = i - 1 + u / (u - v); if (prev > 0) f0.push_back ((float) (48000 / (c - prev))); prev = c; } }
+                std::sort (f0.begin(), f0.end()); return f0.size() < 10 ? -1.0f : 12 * std::log2 (f0[f0.size() * 95 / 100] / f0[f0.size() * 5 / 100]); };
+            const float none = spread (0, 0, 0.6, 1.1), steady = spread (0.5f, 0, 0.6, 1.1), early = spread (0.5f, 1, 0.02, 0.12), late = spread (0.5f, 1, 0.6, 1.1);
+            check (none < 0.1f && std::abs (steady - 6) < 0.8f && early < 1.5f && std::abs (late - 6) < 0.8f, "BUZZ: apagado 0, fijo +-3 st, SWELL crece (" + String (none, 2) + ", " + String (steady, 1) + ", " + String (early, 1) + ", " + String (late, 1) + " st)");
+        }
         // Riffs del usuario
         {
             const auto tmp = File::createTempFile (".vriff"), tone = File::createTempFile (".wav");
