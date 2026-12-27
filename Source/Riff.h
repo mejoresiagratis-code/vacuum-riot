@@ -85,9 +85,9 @@ private:
 /** preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
 struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; };
 /** Notacion: semitono, "." silencio, "!" acento, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 26>& factoryRiffs()
+inline const std::array<NamedRiff, 42>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 26> r { {
+    static const std::array<NamedRiff, 42> r { {
         { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
         { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
         { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
@@ -113,7 +113,23 @@ inline const std::array<NamedRiff, 26>& factoryRiffs()
         { "HARD TECHNO", "Rodillo", 16, "0! 0 0 0! 0 0 0! 0 0 0! 0 0 0! 0 3 1", "Tunnel Rumble", 3, 0.5f, 36, 150 },
         { "HARD TECHNO", "Hueco", 16, "0! . . . . . 0 . . . 0! . . 0~ -2 .", "Raw Vacuum", 3, 0.8f, 36, 148 },
         { "HARD TECHNO", "Caida Libre", 16, "12!~ 0 . 0 12!~ 0 . 0 12!~ 0 . 0 10!~ 0 1 0", "Acid Riot", 3, 0.55f, 41, 152 },
-        { "HARD TECHNO", "Polimetro 5", 15, "0! . 0 1 . 0! . 0 3 . 0! . 0 6 .", "Schranz Loop", 3, 0.5f, 41, 155 } } };
+        { "HARD TECHNO", "Polimetro 5", 15, "0! . 0 1 . 0! . 0 3 . 0! . 0 6 .", "Schranz Loop", 3, 0.5f, 41, 155 },
+        { "MAKINA", "Rebote", 16, ". . 0! 12 . . 0! . . . 0! 12 . . -2! 3", "Donk de Nave", 3, 0.4f, 41, 170 },
+        { "MAKINA", "Dos Compases", 16, "0! . 7 . 8 7 . 5 3! . 5 . 7 3 2 .", "Ocho Semitonos", 1, 0.7f, 53, 168 },
+        { "MAKINA", "Escalera", 16, "0! 3 7 3 -4! 0 3 0 3! 7 10 7 -2! 2 5 2", "Supersierra", 3, 0.55f, 53, 168 },
+        { "MAKINA", "Tresillo de Nave", 16, "0! . . 3 . . 7! . . 5 . . 3! . 2 .", "Stab de Piano", 3, 0.7f, 53, 165 },
+        { "MAKINA", "Relevo", 16, "7! . 7 8 7 . . . 3! . 3 5 3 . . .", "Pizzi Makinero", 3, 0.5f, 53, 170 },
+        { "MAKINA", "Redoble", 16, "0! . . . 3! . . . 5! . 5 . 7! 7 8 10", "Relincho", 3, 0.7f, 41, 168 },
+        { "MAKINA", "Cabalgada", 12, "0! . 0 3! . 3 7! . 5 3! . 2", "Metal Dorado", 2, 0.55f, 53, 165 },
+        { "MAKINA", "Amanecer", 16, "0!~ 0 3 . 7!~ 7 8 7 5!~ 5 3 . 2!~ 2 -2 .", "Lead Amanecer", 1, 0.95f, 53, 160 },
+        { "HARD TECHNO", "Tras el Bombo", 16, ". . 0! 0 . . 0! 0 . . 0! 0 . . 1! 0", "Motor Subterraneo", 3, 0.5f, 41, 152 },
+        { "HARD TECHNO", "Rodillo Libre", 16, ". 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 3! 12", "Taladro", 3, 0.55f, 41, 150 },
+        { "HARD TECHNO", "Polimetro 7", 7, "0! . 1 . 0! . 12", "Stab Cemento", 3, 0.6f, 41, 155 },
+        { "HARD TECHNO", "Acido Frigio", 16, "0! 0~ 12 . 1! 0 . 0 3!~ 1 0 . -2! . 0~ 7", "Paso Banda", 3, 0.6f, 41, 150 },
+        { "HARD TECHNO", "Tresillo Animal", 12, "0! . 0 . 0!~ 12 0! . 0 1! . 0", "FM Animal", 2, 0.6f, 41, 152 },
+        { "HARD TECHNO", "Rafaga", 12, "0! 0 0 . . . 0! 0 1 . . .", "Dos Octavas", 4, 0.55f, 41, 150 },
+        { "HARD TECHNO", "Pregunta Sucia", 16, "0! . . 0~ 12 . . . 1! . . 0~ -12 . . .", "Sierra Cruda", 3, 0.75f, 41, 152 },
+        { "HARD TECHNO", "Tritono", 16, ". . 0! . . . 0 . . . 1! . . . 0~ 6", "Alarma Larga", 3, 0.9f, 41, 148 } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

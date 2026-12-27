@@ -526,16 +526,29 @@ void VacuumRiotEditor::showTab (int t)
     tabSample.setToggleState (t == 0, dontSendNotification); tabRiff.setToggleState (t == 1, dontSendNotification);
     content.repaint();
 }
+/** Una columna por estilo, aunque los nuevos se anadan al final de la lista (los proyectos guardan el indice). */
+template <typename List, typename AddItem>
+static void byCategory (PopupMenu& m, const List& list, AddItem&& add)
+{
+    StringArray cats; for (auto& x : list) cats.addIfNotAlreadyThere (x.cat);
+    for (auto& c : cats)
+    {
+        if (c != cats[0]) m.addColumnBreak();
+        m.addSectionHeader (c);
+        for (int i = 0; i < (int) list.size(); ++i) if (c == list[(size_t) i].cat) add (i);
+    }
+}
 void VacuumRiotEditor::showRiffMenu()
 {
-    PopupMenu m; m.setLookAndFeel (&look); int i = 0; String cat;
-    for (auto& f : vr::factoryRiffs())
+    PopupMenu m; m.setLookAndFeel (&look);
+    const auto& riffs = vr::factoryRiffs();
+    byCategory (m, riffs, [&] (int i)
     {
-        if (cat != f.cat) { if (cat.isNotEmpty()) m.addColumnBreak(); cat = f.cat; m.addSectionHeader (cat); }
-        PopupMenu::Item it (f.name); it.itemID = ++i;
+        const auto& f = riffs[(size_t) i];
+        PopupMenu::Item it (f.name); it.itemID = i + 1;
         it.shortcutKeyDescription = String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3);
         m.addItem (it);
-    }
+    });
     m.addColumnBreak(); m.addSectionHeader ("USER");
     userRiffs = VacuumRiotProcessor::riffFolder().findChildFiles (File::findFiles, false, "*.vriff"); userRiffs.sort();
     for (int k = 0; k < jmin (200, userRiffs.size()); ++k)
@@ -563,12 +576,8 @@ void VacuumRiotEditor::showRiffMenu()
 }
 void VacuumRiotEditor::showPresetMenu()
 {
-    PopupMenu m; const auto& all = vr::factoryPresets(); String cat; const int cur = proc.getPresetIndex();
-    for (int i = 0; i < (int) all.size(); ++i)
-    {
-        if (cat != all[(size_t) i].cat) { if (cat.isNotEmpty()) m.addColumnBreak(); cat = all[(size_t) i].cat; m.addSectionHeader (cat); }
-        m.addItem (i + 1, String::fromUTF8 (all[(size_t) i].name), true, i == cur);
-    }
+    PopupMenu m; const auto& all = vr::factoryPresets(); const int cur = proc.getPresetIndex();
+    byCategory (m, all, [&] (int i) { m.addItem (i + 1, String::fromUTF8 (all[(size_t) i].name), true, i == cur); });
     userFiles = VacuumRiotProcessor::presetFolder().findChildFiles (File::findFiles, false, "*.vriot"); userFiles.sort();
     if (! userFiles.isEmpty())
     {

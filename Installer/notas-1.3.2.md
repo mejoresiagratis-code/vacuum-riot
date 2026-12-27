@@ -5,7 +5,7 @@
 - **Corregido:** el DAW ya sabe que hay cambios sin guardar cuando tocas el riff, los pasos, un LOCK o el audio importado. Antes FL Studio se cerraba sin preguntar y se perdían
 - **Corregido:** MUTATE ya no crea sonidos demasiado flojos
 - **Versión a la vista:** junto al logo aparecen la versión y el número de compilación
-- **Solo Windows y solo VST3:** el instalador actualiza la versión anterior y retira la aplicación suelta. Para macOS y Linux, la última es la 1.2.0
+- **Solo Windows y solo VST3:** el instalador actualiza la versión anterior y retira la aplicación suelta. Para macOS y Linux, la última es la 1.3.1
 
 Los proyectos y presets de versiones anteriores siguen funcionando.
 

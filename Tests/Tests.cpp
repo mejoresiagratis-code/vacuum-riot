@@ -189,7 +189,7 @@ int main (int argc, char** argv)
             const float v = loudest (o2, 48000); lo = jmin (lo, v); hi = jmax (hi, v);
             if (! set || ! finite (o2) || v < -26.0f || o2.getMagnitude (0, o2.getNumSamples()) > 1.0f) { good = false; std::cout << "      riff " << f.name << " " << v << " dB" << std::endl; }
         }
-        check (good && hi - lo < 12, "26 riffs con su sonido, entre " + String (lo, 1) + " y " + String (hi, 1) + " dB");
+        check (good && hi - lo < 12, String (vr::factoryRiffs().size()) + " riffs con su sonido, entre " + String (lo, 1) + " y " + String (hi, 1) + " dB");
         {
             Rig d; auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
             d.set ("hDetune", 0.111f); d.set ("sFm", 0.222f); d.p.setLocked (vr::secHoover, true); d.p.loadRiff (10);
