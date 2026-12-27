@@ -4,7 +4,9 @@
 namespace vr
 {
 enum Section { secHoover, secScreech, secMotion, secEnv, secFx, secSample, secRiff, secNone, numLockable = 5 };
-enum Unit { uPercent, uSeconds, uDb, uSemis, uSteps, uCount };
+enum Unit { uPercent, uSeconds, uDb, uSemis, uSteps, uCount, uHz };
+/** Ajustes de mezcla del usuario: ni los presets ni los riffs de fabrica los cambian. */
+inline bool isMixParam (const juce::String& id) { return id == "output" || id == "bend" || id == "lowCut" || id == "duck"; }
 
 struct ParamDef
 {
@@ -64,6 +66,8 @@ inline const std::vector<ParamDef>& paramDefs()
         { "riffLen", "Riff Length",      secRiff,    uSteps, 1, 16, 16, 0, 1, 16 },
         { "riffGate","Riff Gate",        secRiff,    uPercent, 0.05f, 1, 0.6f, 0, 0.1f, 1 },
         { "bend",    "Bend Range",       secNone,    uSemis, 1, 24, 12, 0, 1, 24 },
+        { "lowCut",  "Low Cut",          secNone,    uHz, 20, 600, 20, 120, 20, 600 },
+        { "duck",    "Duck",             secNone,    uPercent, 0, 1, 0, 0, 0, 1 },
     };
     return d;
 }
@@ -92,6 +96,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
                 case uDb:      return v <= -47.9f ? juce::String ("-inf dB") : juce::String (v, 1) + " dB";
                 case uSemis:   return juce::String (juce::roundToInt (v)) + " st";
                 case uSteps:   return juce::String (juce::roundToInt (v));
+                case uHz:      return v < 20.5f ? juce::String ("OFF") : juce::String (juce::roundToInt (v)) + " Hz";
                 case uCount:
                 default:       return juce::String (v, 2);
             }

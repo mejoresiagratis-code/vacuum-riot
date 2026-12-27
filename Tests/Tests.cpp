@@ -198,6 +198,25 @@ int main (int argc, char** argv)
             d.p.riffSound = false; d.p.loadRiff (12); check (std::abs (val ("sFm") - 0.222f) < 1e-3f && val ("riffOn") < 0.5f && d.p.riff.steps[0].load() == vr::parseRiff (".")[0].pack(), "opcion desactivada: solo cambia la frase");
             MemoryBlock sb; d.p.getStateInformation (sb); Rig e; e.p.setStateInformation (sb.getData(), (int) sb.getSize()); check (! e.p.riffSound, "opcion guardada en el proyecto");
         }
+        // Mezcla: corte de graves y ducking
+        {
+            auto tone = [] (float hz, float cut) { vr::MixStage m; m.prepare (48000); m.set (cut, 0, -1, 0); double e = 0; for (int i = 0; i < 48000; ++i) { float l = std::sin (6.2831853f * hz * (float) i / 48000.0f), r2 = l; m.process (l, r2); if (i >= 24000) e += l * l; } return (float) (10 * std::log10 (e / 12000)); };
+            bool untouched = true; { vr::MixStage m; m.prepare (48000); m.set (20, 0, -1, 1e-4); Random rnd (1); for (int i = 0; i < 20000; ++i) { const float x = rnd.nextFloat() - 0.5f; float l = x, r2 = -x; m.process (l, r2); untouched = untouched && ! (l < x || l > x || r2 < -x || r2 > -x); } }
+            check (std::abs (tone (150, 150) + 3) < 0.2f && std::abs (tone (75, 150) + 12.3f) < 0.5f && std::abs (tone (2000, 150)) < 0.1f && untouched, "LOW CUT: -3 dB en el corte, 12 dB/oct, OFF no toca nada");
+            auto play = [] (float duck, bool rolling, double at, int bs) { Rig d (48000, bs); Head h; h.bpm = 150; h.play = rolling; d.p.setPlayHead (&h); d.set ("duck", duck); d.set ("lowCut", 150); auto o2 = AudioBuffer<float> (2, 48000); o2.clear();
+                for (int i = 0; i + bs <= 48000; i += bs) { h.ppq = i / 48000.0 * 2.5; MidiBuffer m; const int k = (int) (at * 48000); if (k >= i && k < i + bs) m.addEvent (on (53), k - i); AudioBuffer<float> v (o2.getArrayOfWritePointers(), 2, i, bs); d.p.processBlock (v, m); } d.p.setPlayHead (nullptr); return o2; };
+            auto ratio = [&] (const AudioBuffer<float>& x, const AudioBuffer<float>& y, double a, double z) { return Decibels::gainToDecibels (rms (x, a, z, 48000) / rms (y, a, z, 48000)); };
+            const auto dry = play (0, true, 0, 250), wet = play (0.65f, true, 0, 250), other = play (0.65f, true, 0, 480), s0 = play (0, false, 0.13, 250), s1 = play (0.65f, false, 0.13, 250);
+            check (std::abs (ratio (wet, dry, 0.408, 0.42) + 9.1f) < 0.5f && std::abs (ratio (wet, dry, 0.61, 0.79)) < 0.05f && std::abs (ratio (wet, dry, 0.808, 0.82) + 9.1f) < 0.5f, "DUCK: -9 dB en la negra y entero en el contratiempo (" + String (ratio (wet, dry, 0.408, 0.42), 1) + " dB)");
+            check (std::abs (ratio (other, wet, 0.4, 0.44)) < 0.3f, "DUCK: igual con otro tamano de bloque");
+            check (std::abs (ratio (s1, s0, 0.138, 0.15) + 9.1f) < 0.5f && std::abs (ratio (s1, s0, 0.34, 0.52)) < 0.05f, "DUCK: con el transporte parado arranca en la tecla");
+            Rig d; auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
+            d.set ("lowCut", 150); d.set ("duck", 0.65f); d.p.loadFactory (45); d.p.loadRiff (30); d.p.chaos(); d.p.mutate();
+            check (std::abs (val ("lowCut") - 150) < 1 && std::abs (val ("duck") - 0.65f) < 1e-3f, "LOW CUT y DUCK no cambian con presets, riffs ni GENERATE");
+            MemoryBlock sb; d.p.getStateInformation (sb); Rig e; e.p.setStateInformation (sb.getData(), (int) sb.getSize());
+            check (std::abs (e.p.apvts.getRawParameterValue ("lowCut")->load() - 150) < 1 && std::abs (e.p.apvts.getRawParameterValue ("duck")->load() - 0.65f) < 1e-3f, "LOW CUT y DUCK guardados en el proyecto");
+            check (d.p.apvts.getParameter ("lowCut")->getText (0, 32) == "OFF" && d.p.apvts.getParameter ("lowCut")->getCurrentValueAsText() == "150 Hz", "LOW CUT muestra OFF y Hz");
+        }
         // Riffs del usuario
         {
             const auto tmp = File::createTempFile (".vriff"), tone = File::createTempFile (".wav");

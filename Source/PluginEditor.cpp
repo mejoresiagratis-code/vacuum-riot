@@ -6,7 +6,7 @@ namespace
 {
 String u8 (const char* s) { return String::fromUTF8 (s); }
 const Rectangle<int> rHoover { 20, 84, 392, 264 }, rMotion { 424, 84, 212, 264 }, rScreech { 648, 84, 392, 264 },
-                     rEnv { 20, 360, 316, 128 }, rGen { 348, 360, 200, 128 }, rFx { 560, 360, 316, 128 }, rOut { 888, 360, 152, 128 },
+                     rEnv { 20, 360, 276, 128 }, rGen { 308, 360, 160, 128 }, rFx { 480, 360, 286, 128 }, rOut { 778, 360, 262, 128 },
                      rSmp { 20, 500, 1020, 148 };
 void midi (VacuumRiotProcessor& p, MidiMessage m) { m.setTimeStamp (Time::getMillisecondCounterHiRes() * 0.001); p.uiMidi.addMessageToQueue (m); }
 }
@@ -306,17 +306,19 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     knob ("sMove",  "MOVE",   mustard, pc, "Movimiento del filtro y la FM. La rueda de modulación lo empuja", x + kw * 4, y, kw, 84);
     knob ("sPitch", "PITCH",  mustard, pc, "Recorrido del barrido de tono (hasta 24 semitonos)", x + kw * 5, y, kw, 84);
     // ENVELOPE
-    y = rEnv.getY() + 34; x = rEnv.getX() + 8;
-    knob ("attack", "ATTACK", orange, ink, "Tiempo de ataque", x, y, 75, 86);
-    knob ("decay", "DECAY", orange, ink, "Tiempo de caída hasta el sustain", x + 75, y, 75, 86);
-    knob ("sustain", "SUSTAIN", orange, ink, "Nivel mientras se mantiene la nota", x + 150, y, 75, 86);
-    knob ("release", "RELEASE", orange, ink, "Tiempo de extinción al soltar", x + 225, y, 75, 86);
+    y = rEnv.getY() + 34; x = rEnv.getX() + 6;
+    knob ("attack", "ATTACK", orange, ink, "Tiempo de ataque", x, y, 66, 86);
+    knob ("decay", "DECAY", orange, ink, "Tiempo de caída hasta el sustain", x + 66, y, 66, 86);
+    knob ("sustain", "SUSTAIN", orange, ink, "Nivel mientras se mantiene la nota", x + 132, y, 66, 86);
+    knob ("release", "RELEASE", orange, ink, "Tiempo de extinción al soltar", x + 198, y, 66, 86);
     // FX
     x = rFx.getX() + 8;
-    knob ("dist", "DISTORTION", orange, ink, "Distorsión global con antialiasing", x, y, 80, 86);
-    knob ("delay", "DELAY", orange, ink, "Delay ping-pong sincronizado al tempo", x + 80, y, 75, 86);
-    knob ("reverb", "REVERB", orange, ink, "Cantidad de reverb", x + 226, y, 75, 86);
-    knob ("output", "OUTPUT", orange, ink, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 10, y, 84, 86);
+    knob ("dist", "DISTORTION", orange, ink, "Distorsión global con antialiasing", x, y, 74, 86);
+    knob ("delay", "DELAY", orange, ink, "Delay ping-pong sincronizado al tempo", x + 74, y, 64, 86);
+    knob ("reverb", "REVERB", orange, ink, "Cantidad de reverb", x + 206, y, 66, 86);
+    knob ("output", "OUTPUT", orange, ink, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 138, y, 70, 86);
+    knob ("lowCut", "LOW CUT", petrol, ink, "Quita graves para dejar sitio al bombo. Leads y screeches: unos 150 Hz", rOut.getX() + 6, y, 66, 86);
+    knob ("duck", "DUCK", petrol, ink, "Baja el volumen en cada negra, como un sidechain con el bombo. Al 65 % baja unos 9 dB", rOut.getX() + 72, y, 66, 86);
     // SAMPLE
     y = rSmp.getY() + 62; x = rSmp.getX() + 408;
     const char* sm[][3] { { "smpVol", "VOLUME", "Nivel del audio importado" }, { "smpA", "ATTACK", "Ataque del audio importado" }, { "smpD", "DECAY", "Caída del audio importado" },
@@ -339,7 +341,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
         a = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, id, c);
     };
     combo (rate, "sRate", "Ritmo del movimiento: libre o sincronizado al tempo", { rScreech.getX() + 100, rScreech.getBottom() - 33, 76, 24 }, rateAtt);
-    combo (dTime, "dTime", "Tiempo del delay", { rFx.getX() + 163, rFx.getY() + 60, 66, 24 }, dTimeAtt);
+    combo (dTime, "dTime", "Tiempo del delay", { rFx.getX() + 148, rFx.getY() + 60, 64, 24 }, dTimeAtt);
 
     // Cabecera
     button (prev, "Preset anterior", { 372, 24, 32, 34 }); button (preset, "Elegir preset", { 408, 24, 264, 34 }); button (next, "Preset siguiente", { 676, 24, 32, 34 });
@@ -478,7 +480,7 @@ void VacuumRiotEditor::paintPanel (Graphics& g)
     panel (rMotion, body.brighter (0.3f), "", ink, false);
     panel (rEnv, body.brighter (0.3f), "ENVELOPE", ink, false);
     panel (rFx, body.brighter (0.3f), "EFFECTS", ink, false);
-    panel (rOut, body.brighter (0.3f), "", ink, false);
+    panel (rOut, body.brighter (0.3f), "MIX", ink, false);
     panel (rSmp, Colour (0xff3a3530), "", paper, false);
 
     g.setFont (label (16)); g.setColour (paper);

@@ -236,4 +236,43 @@ struct PingPong
         x += wet * a; y += wet * b;
     }
 };
+/** Final de la cadena: corte de graves de 12 dB/oct y ducking ligado a la negra, como un sidechain con el bombo. Apagados no tocan la senal. */
+class MixStage
+{
+public:
+    void prepare (double sampleRate) noexcept { sr = sampleRate; k = 1.0f - (float) std::exp (-1.0 / (0.005 * sr)); kDuck = 1.0f - (float) std::exp (-1.0 / (0.0015 * sr)); reset(); snap = true; }
+    void reset() noexcept { for (auto& c : z) c[0] = c[1] = 0; gain = 1; beat = 0; }
+    /** Por bloque. ppq < 0: transporte parado, el pulso corre solo desde la primera tecla. */
+    void set (float cutHz, float duckAmount, double ppq, double beatsPerSample) noexcept
+    {
+        cutOn = cutHz >= 20.5f ? 1.0f : 0.0f;
+        gT = (float) std::tan (3.14159265358979 * std::min ((double) cutHz, 0.45 * sr) / sr); amt = duckAmount;
+        inc = beatsPerSample; playing = ppq >= 0; if (playing) beat = ppq - std::floor (ppq);
+        if (snap) { g = gT; mix = cutOn; snap = false; }
+    }
+    void firstKey() noexcept { if (! playing) beat = 0; }
+    /** 1 = del todo agachado. Suelta antes de la corchea, para que el contratiempo salga entero. */
+    static float shape (double b) noexcept { return b < 0.06 ? 1.0f : b >= 0.5 ? 0.0f : 0.5f + 0.5f * (float) std::cos (3.14159265358979 * (b - 0.06) / 0.44); }
+    void process (float& l, float& r) noexcept
+    {
+        if (cutOn > 0 || mix > 0)
+        {
+            g += k * (gT - g); mix += k * (cutOn - mix); if (cutOn < 0.5f && mix < 1.0e-4f) { mix = 0; for (auto& c : z) c[0] = c[1] = 0; }
+            const float a1 = 1.0f / (1.0f + g * (g + 1.41421356f)), a2 = g * a1;
+            float* x[] { &l, &r };
+            for (int c = 0; c < 2; ++c)
+            {
+                const float hp = (*x[c] - (1.41421356f + g) * z[c][0] - z[c][1]) * a1, bp = a2 * (*x[c] - (1.41421356f + g) * z[c][0] - z[c][1]) + z[c][0], lp = g * bp + z[c][1];
+                z[c][0] = 2 * bp - z[c][0]; z[c][1] = 2 * lp - z[c][1];
+                *x[c] += mix * (hp - *x[c]);
+            }
+        }
+        const float target = amt > 0 ? 1.0f - amt * shape (beat) : 1.0f;
+        if (std::abs (gain - target) > 0) { gain += kDuck * (target - gain); if (std::abs (gain - target) < 1.0e-6f) gain = target; }
+        l *= gain; r *= gain;
+        beat += inc; if (beat >= 1) beat -= std::floor (beat);
+    }
+private:
+    double sr = 48000, beat = 0, inc = 0; float k = 0, kDuck = 0, g = 0, gT = 0, mix = 0, cutOn = 0, amt = 0, gain = 1, z[2][2] {}; bool playing = false, snap = true;
+};
 } // namespace vr

@@ -96,8 +96,9 @@ private:
     bool restoreTree (const juce::ValueTree&);
 
     vr::Engine engine;
+    vr::MixStage mixStage; int heldKeys = 0;
     struct Raw { std::atomic<float> *blend, *sweep, *glide, *voices, *hDetune, *hPulse, *hSub, *hChorus, *hPitch, *hMode, *sFm, *sTone, *sReso, *sDrive, *sMove, *sRate, *sPitch, *sMode,
-                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend, *riffOn, *riffRate, *riffLen, *riffGate; } r {};
+                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend, *riffOn, *riffRate, *riffLen, *riffGate, *lowCut, *duck; } r {};
     juce::Reverb reverb;
     juce::SmoothedValue<float> reverbMix;
     juce::AudioBuffer<float> wet;
