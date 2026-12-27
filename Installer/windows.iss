@@ -1,8 +1,11 @@
-; Instalador de Windows (Inno Setup 6). Uso: ISCC /DAppVersion=1.0.0 /DDist=ruta windows.iss
+; Instalador de Windows (Inno Setup 6). Uso: ISCC /DAppVersion=1.3.2 /DBuild=20 /DDist=ruta windows.iss
+; Mismo AppId siempre: instalar encima actualiza.
 [Setup]
 AppId={{7B0E5B63-3C1D-4C0B-9A53-6A5B1E0F6D21}
 AppName=Vacuum Riot
 AppVersion={#AppVersion}
+AppVerName=Vacuum Riot {#AppVersion} (build {#Build})
+VersionInfoVersion={#AppVersion}
 AppPublisher=Vacuum Riot
 AppPublisherURL=https://github.com/mejoresiagratis-code/vacuum-riot
 DefaultDirName={autopf}\Vacuum Riot
@@ -15,20 +18,23 @@ OutputBaseFilename=VacuumRiot-{#AppVersion}-Windows-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\Vacuum Riot.exe
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
-[Components]
-Name: "vst3"; Description: "VST3 (Cubase, Ableton Live, FL Studio, Reaper...)"; Types: full compact custom; Flags: fixed
-Name: "app"; Description: "Standalone"; Types: full
+[InstallDelete]
+; Hasta la 1.3.1 se instalaba tambien la aplicacion suelta. Ya no: se quita para que no quede una version vieja
+Type: files; Name: "{app}\Vacuum Riot.exe"
+Type: files; Name: "{autoprograms}\Vacuum Riot.lnk"
 
 [Files]
-Source: "{#Dist}\VST3\Vacuum Riot.vst3\*"; DestDir: "{commoncf64}\VST3\Vacuum Riot.vst3"; Flags: recursesubdirs ignoreversion; Components: vst3
-Source: "{#Dist}\Standalone\Vacuum Riot.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: app
+Source: "{#Dist}\VST3\Vacuum Riot.vst3\*"; DestDir: "{commoncf64}\VST3\Vacuum Riot.vst3"; Flags: recursesubdirs ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
-[Icons]
-Name: "{autoprograms}\Vacuum Riot"; Filename: "{app}\Vacuum Riot.exe"; Components: app
+[Code]
+// Al actualizar no se vuelve a pedir la licencia
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpLicense) and RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B0E5B63-3C1D-4C0B-9A53-6A5B1E0F6D21}_is1');
+end;

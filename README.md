@@ -1,6 +1,6 @@
 # Vacuum Riot
 
-Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores con mezcla continua, 48 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
+Sintetizador VST3 para Windows de hoovers y screeches: 8 voces, dos motores con mezcla continua, 48 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
 
 ![Interfaz de Vacuum Riot](docs/interfaz.png)
 
@@ -8,20 +8,23 @@ Sintetizador VST3 / AU / standalone de hoovers y screeches: 8 voces, dos motores
 
 Instaladores en la [página de versiones](https://github.com/mejoresiagratis-code/vacuum-riot/releases/latest).
 
-- **Windows 10/11 (64 bits):** ejecuta el `.exe`. No lleva firma comercial: si SmartScreen avisa, *Más información → Ejecutar de todas formas*.
-- **macOS 10.13 o posterior (Intel y Apple Silicon):** abre el `.pkg`. No está notarizado: si macOS lo bloquea, *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*.
-- **Linux:** copia `VST3/Vacuum Riot.vst3` en `~/.vst3`.
+- **`…-Windows-Setup.exe`** (Windows 10/11, 64 bits): instala, o actualiza si ya lo tenías. No lleva firma comercial: si SmartScreen avisa, *Más información → Ejecutar de todas formas*.
+- **`…-Windows-VST3.zip`**: para instalar a mano. Copia `Vacuum Riot.vst3` en `C:\Program Files\Common Files\VST3`.
+
+La versión y el número de compilación se ven junto al logo del plugin.
 
 Después, vuelve a escanear los plugins en tu DAW.
 
 ## Compilar
 
-CMake 3.22+ y Visual Studio 2022, Xcode o GCC:
+CMake 3.22+ y Visual Studio 2022:
 
     cmake -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
 
-Para publicar una versión: cambia `VERSION` en `CMakeLists.txt`, escribe `Installer/notas-X.Y.Z.md` y sube la etiqueta `vX.Y.Z`. El flujo compila, prueba, valida y publica para Windows, macOS y Linux. Los demás cambios se compilan solo en Windows.
+Cada cambio se compila y prueba en Windows; el número de compilación es el del run de Actions. `VRTests --quick` es la versión corta que usa el CI: pasa `VRTests` completo antes de subir.
+
+Para publicar: cambia `VERSION` en `CMakeLists.txt`, escribe `Installer/notas-X.Y.Z.md`, sube y crea la etiqueta `vX.Y.Z`. No se recompila: se publican los archivos ya probados de ese commit.
 
 ## Cómo suena por dentro
 

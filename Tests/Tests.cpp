@@ -50,6 +50,10 @@ static float inharmonicDb (const AudioBuffer<float>& b, double f0, double sr)
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui;
+    // --quick (CI): menos sonidos al azar. La version completa se pasa en local antes de subir.
+    const bool quick = argc > 1 && String (argv[1]) == "--quick";
+    if (quick) argc = 1;
+    const int nChaos = quick ? 20 : 150, nMutate = quick ? 40 : 300, nRiff = quick ? 1000 : 20000;
     const File dir = argc > 1 ? File::getCurrentWorkingDirectory().getChildFile (argv[1]) : File();
     if (argc > 1) dir.createDirectory();
     const auto& all = vr::factoryPresets();
@@ -139,10 +143,10 @@ int main (int argc, char** argv)
         r.p.setLocked (vr::secHoover, true); const float h = val ("hDetune"), s = val ("sFm"); r.p.chaos();
         check (approximatelyEqual (val ("hDetune"), h) && ! approximatelyEqual (val ("sFm"), s), "LOCK protege el bloque"); r.p.undo(); check (std::abs (val ("sFm") - s) < 1e-4f, "UNDO");
         r.p.setLocked (vr::secHoover, false); int quiet = 0; float mn = 9; double worst = 0;
-        for (int i = 0; i < 150; ++i) { const auto t0 = Time::getMillisecondCounterHiRes(); r.p.chaos(); worst = jmax (worst, Time::getMillisecondCounterHiRes() - t0); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = loudest (b, 48000); mn = jmin (mn, v); quiet += v < -20.0f || ! finite (b); }
-        check (quiet == 0, "150 sonidos generados, el mas flojo " + String (mn, 1) + " dB, generar tarda como mucho " + String (worst, 0) + " ms");
-        quiet = 0; for (int i = 0; i < 300; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
-        check (quiet == 0, "300 mutaciones audibles");
+        for (int i = 0; i < nChaos; ++i) { const auto t0 = Time::getMillisecondCounterHiRes(); r.p.chaos(); worst = jmax (worst, Time::getMillisecondCounterHiRes() - t0); r.p.reset(); auto b = r.run (0.5, { { 0, on (50) }, { 0.4, off (50) } }); const float v = loudest (b, 48000); mn = jmin (mn, v); quiet += v < -20.0f || ! finite (b); }
+        check (quiet == 0, String (nChaos) + " sonidos generados, el mas flojo " + String (mn, 1) + " dB, generar tarda como mucho " + String (worst, 0) + " ms");
+        quiet = 0; for (int i = 0; i < nMutate; ++i) { if (i % 10 == 0) r.p.chaos(); r.p.mutate(); r.p.reset(); auto b = r.run (0.3, { { 0, on (50) } }); quiet += loudest (b, 48000) < -24.0f || ! finite (b); }
+        check (quiet == 0, String (nMutate) + " mutaciones audibles");
     }
     // 8b. Riff
     {
@@ -164,7 +168,7 @@ int main (int argc, char** argv)
         MemoryBlock mb; r.p.getStateInformation (mb); Rig z; z.p.setStateInformation (mb.getData(), (int) mb.getSize());
         bool same = true; for (int i = 0; i < vr::kSteps; ++i) same = same && z.p.riff.steps[(size_t) i] == r.p.riff.steps[(size_t) i]; check (same, "riff guardado en el proyecto");
         const auto f = r.p.writeRiffMidi(); FileInputStream is (f); MidiFile mf; const bool rd = mf.readFrom (is); int notes = 0; if (rd) for (auto* e : *mf.getTrack (0)) notes += e->message.isNoteOn(); check (rd && notes == 4, "exportar MIDI: " + String (notes) + " notas");
-        int sparse = 0; for (int i = 0; i < 20000; ++i) { r.p.newRiff(); int c = 0; for (auto& s : r.p.riff.get()) c += s.on; sparse += c < 4; } check (sparse == 0, "20000 riffs generados, con menos de 4 notas: " + String (sparse));
+        int sparse = 0; for (int i = 0; i < nRiff; ++i) { r.p.newRiff(); int c = 0; for (auto& s : r.p.riff.get()) c += s.on; sparse += c < 4; } check (sparse == 0, String (nRiff) + " riffs generados, con menos de 4 notas: " + String (sparse));
         r.p.undo();
         // Un estado de la 1.0 no tiene parametros ni pasos de riff
         Rig old; old.set ("sFm", 0.77f); MemoryBlock ob; old.p.getStateInformation (ob); auto t = ValueTree::readFromData (ob.getData(), ob.getSize());

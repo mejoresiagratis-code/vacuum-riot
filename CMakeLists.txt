@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(VacuumRiot VERSION 1.3.1 LANGUAGES C CXX)
+project(VacuumRiot VERSION 1.3.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
@@ -17,7 +17,7 @@ else()
   FetchContent_MakeAvailable(JUCE)
 endif()
 
-set(VR_FORMATS VST3 Standalone)
+set(VR_FORMATS VST3)
 if(APPLE)
   list(APPEND VR_FORMATS AU)
   enable_language(OBJC OBJCXX)
@@ -44,19 +44,19 @@ target_compile_definitions(VacuumRiot PUBLIC
 target_link_libraries(VacuumRiot
   PRIVATE VRFonts juce::juce_audio_utils juce::juce_audio_formats juce::juce_dsp
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
-# La optimizacion al enlazar tarda minutos en Windows: el CI la quita salvo al publicar una version
-option(VR_LTO "Optimizar al enlazar" ON)
-if(VR_LTO)
-  target_link_libraries(VacuumRiot PUBLIC juce::juce_recommended_lto_flags)
-endif()
+
+# Lo que se ve en la ventana: "v1.3.2 build 20". Solo afecta a un archivo, asi la cache de JUCE sigue valiendo
+set(VR_BUILD "dev" CACHE STRING "Numero de compilacion")
+set_source_files_properties(Source/PluginEditor.cpp PROPERTIES COMPILE_DEFINITIONS "VR_VERSION=\"${PROJECT_VERSION}\";VR_BUILD=\"${VR_BUILD}\"")
 
 option(VR_BUILD_TESTS "Compilar pruebas" ON)
 if(VR_BUILD_TESTS)
   juce_add_console_app(VRTests PRODUCT_NAME "VRTests")
-  target_sources(VRTests PRIVATE Tests/Tests.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-  target_compile_definitions(VRTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_USE_MP3AUDIOFORMAT=1 JucePlugin_Name="Vacuum Riot")
-  target_link_libraries(VRTests PRIVATE VRFonts juce::juce_audio_utils juce::juce_audio_formats juce::juce_dsp
-    juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+  # Enlaza con el codigo ya compilado del plugin: ni JUCE ni el plugin se compilan dos veces
+  target_sources(VRTests PRIVATE Tests/Tests.cpp)
+  target_compile_definitions(VRTests PRIVATE $<TARGET_PROPERTY:VacuumRiot,COMPILE_DEFINITIONS>)
+  target_include_directories(VRTests PRIVATE $<TARGET_PROPERTY:VacuumRiot,INCLUDE_DIRECTORIES>)
+  target_link_libraries(VRTests PRIVATE VacuumRiot)
   enable_testing()
   add_test(NAME engine COMMAND VRTests)
 endif()

@@ -456,6 +456,8 @@ void VacuumRiotEditor::paintPanel (Graphics& g)
 {
     g.setGradientFill (ColourGradient (body.brighter (0.12f), 0, 0, body.darker (0.06f), 0, H, false)); g.fillAll();
     g.setColour (ink); g.setFont (logo (42)); g.drawText ("Vacuum Riot", 20, 14, 330, 54, Justification::centredLeft);
+    g.setFont (label (14)); g.setColour (ink.withAlpha (0.75f));
+    g.drawText ("v" VR_VERSION, 228, 24, 110, 16, Justification::centredLeft); g.drawText ("build " VR_BUILD, 228, 40, 110, 16, Justification::centredLeft);
 
     // Manguera: une los dos motores por detras del mando central
     Path hose; hose.startNewSubPath (330, 216); hose.cubicTo (430, 60, 630, 60, 730, 216);
