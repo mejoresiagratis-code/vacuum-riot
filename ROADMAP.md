@@ -1,6 +1,6 @@
 # Roadmap de Vacuum Riot
 
-Actualizado: 28-12-2026 · Versión publicada: **1.9.0 (build 32)** · Solo Windows, VST3 e instalador.
+Actualizado: 28-12-2026 · Versión publicada: **1.10.0 (build 36)** · Solo Windows, VST3 e instalador.
 
 ## Dónde estamos
 
@@ -24,7 +24,7 @@ Actualizado: 28-12-2026 · Versión publicada: **1.9.0 (build 32)** · Solo Wind
 - [x] SWING, riffs de 32 pasos en dos partes (A+B) y VARY (1.8.0)
 - [x] Diseño con relieve y cuatro temas de color (1.9.0)
 - [x] Pruebas a fondo en FL Studio 2026: sincronía, swing, DUCK, MIDI, proyectos antiguos y CPU (28-12-2026)
-- [x] 24 riffs de dos partes y arreglos de esas pruebas (1.10.0, en pruebas)
+- [x] 24 riffs de dos partes y arreglos de esas pruebas (1.10.0)
 - [x] MIDI IN: cualquier MIDI pasa a riff y se puede variar (1.8.0)
 
 Los presets no se borran ni se cambian de orden, porque los proyectos guardan su posición. Los que no convenzan se retocan.
