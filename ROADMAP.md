@@ -1,6 +1,6 @@
 # Roadmap de Vacuum Riot
 
-Actualizado: 28-12-2026 · Versión publicada: **1.7.0 (build 28)** · Solo Windows, VST3 e instalador.
+Actualizado: 28-12-2026 · Versión publicada: **1.9.0 (build 32)** · Solo Windows, VST3 e instalador.
 
 ## Dónde estamos
 
@@ -20,16 +20,16 @@ Actualizado: 28-12-2026 · Versión publicada: **1.7.0 (build 28)** · Solo Wind
 - [ ] Marcar favoritos y repasar los 60 riffs y 80 presets: cuáles se quedan, cuáles se retocan
 - [x] DUCK, BUZZ y notas fantasma probados en FL Studio
 - [x] Favoritos en los menús de presets y riffs (1.7.0, probados y publicados)
-- [x] DUCK con LENGTH y golpes 1/8, doble y triple (1.8.0, en pruebas)
-- [x] SWING, riffs de 32 pasos en dos partes (A+B) y VARY (1.8.0, en pruebas)
-- [x] Diseño con relieve y cuatro temas de color (1.9.0, en pruebas)
-- [x] MIDI IN: cualquier MIDI pasa a riff y se puede variar (1.8.0, en pruebas)
+- [x] DUCK con LENGTH y golpes 1/8, doble y triple (1.8.0)
+- [x] SWING, riffs de 32 pasos en dos partes (A+B) y VARY (1.8.0)
+- [x] Diseño con relieve y cuatro temas de color (1.9.0)
+- [x] MIDI IN: cualquier MIDI pasa a riff y se puede variar (1.8.0)
 
 Los presets no se borran ni se cambian de orden, porque los proyectos guardan su posición. Los que no convenzan se retocan.
 
-## Siguiente (propuesta, por decidir)
+## Siguiente
 
-1. **Otra tanda de riffs**, ya con 32 pasos y swing, guiada por los favoritos y los vídeos que faltan del encargo: 5 de Alice Efe (patrones) y 12 de makina
+1. **Otra tanda de riffs**, ya con 32 pasos y swing, guiada por los favoritos y 5 vídeos de Alice Efe. A la espera de las pruebas en FL Studio y las notas
 2. **Retocar presets** que no convenzan
 
 ## Más adelante
