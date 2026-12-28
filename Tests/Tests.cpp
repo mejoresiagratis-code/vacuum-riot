@@ -305,6 +305,22 @@ int main (int argc, char** argv)
         const auto t0 = Time::getMillisecondCounterHiRes(); r.run (5, ev); const double pc = (Time::getMillisecondCounterHiRes() - t0) / 50.0;
         check (pc < 50, "CPU con 8 voces y ambos motores: " + String (pc, 1) + " % de un nucleo");
     }
+    // Favoritos
+    {
+        const auto tmp = File::createTempFile ("d").getChildFile ("favorites.txt");
+        Favourites a (tmp), b (tmp); const bool w1 = a.toggle (Favourites::preset ("Donk")); b.toggle (Favourites::riff ("Donk"));
+        a.reload(); Favourites c (tmp);
+        check (w1 && a.has ("preset:Donk") && a.has ("riff:Donk") && c.has ("preset:Donk") && c.has ("riff:Donk"), "favoritos: se guardan y dos instancias no se pisan");
+        a.toggle ("preset:Donk"); Favourites d (tmp); check (! d.has ("preset:Donk") && d.has ("riff:Donk"), "favoritos: desmarcar");
+        const auto wall = File::createTempFile (".x"); wall.replaceWithText ("x"); Favourites e (wall.getChildFile ("favorites.txt")); check (! e.toggle ("riff:A") && e.has ("riff:A"), "favoritos: avisa si no se puede guardar");
+        int clicks = 0; ui::FavRow row ("Donk", "170 bpm", false, false, [&] { return ++clicks % 2 == 1; }); row.setSize (160, 22);
+        auto click = [&] (float x) { const Point<float> pt (x, 10); row.mouseUp (MouseEvent (Desktop::getInstance().getMainMouseSource(), pt, ModifierKeys(), 0, 0, 0, 0, 0, &row, &row, Time(), pt, Time(), 1, false)); };
+        click (8); const bool marked = row.fav; click (8); check (marked && ! row.fav && clicks == 2, "favoritos: la estrella marca y desmarca"); 
+        tmp.getParentDirectory().deleteRecursively(); wall.deleteFile();
+        StringArray names; for (auto& x : vr::factoryRiffs()) names.add (x.name); const int nr = names.size(); names.removeDuplicates (false);
+        StringArray pn; for (auto& x : all) pn.add (x.name); const int np = pn.size(); pn.removeDuplicates (false); check (names.size() == nr && pn.size() == np, "nombres de riffs y presets sin repetir");
+    }
+
     // 10. Editor
     {
         Rig r; r.p.loadFactory (20); std::unique_ptr<AudioProcessorEditor> e (r.p.createEditor()); r.run (0.6, { { 0, on (48) }, { 0, MidiMessage::controllerEvent (1, 1, 50) } });

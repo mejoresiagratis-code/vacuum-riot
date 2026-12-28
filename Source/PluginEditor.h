@@ -1,5 +1,6 @@
 #pragma once
 #include "PluginProcessor.h"
+#include "Favourites.h"
 
 namespace ui
 {
@@ -97,6 +98,27 @@ struct Wheel final : juce::Slider
     void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::Slider::mouseDrag (e); }
     bool spring = false; std::function<void()> onMenu;
 };
+void drawStar (juce::Graphics&, juce::Rectangle<float>, juce::Colour, bool filled);
+
+/** Fila de menu con estrella: pulsar la estrella marca el favorito sin cerrar el menu; el resto de la fila la elige. */
+class FavRow final : public juce::PopupMenu::CustomComponent
+{
+public:
+    FavRow (juce::String t, juce::String h, bool isTicked, bool isFav, std::function<bool()> onToggle) : CustomComponent (false), text (std::move (t)), hint (std::move (h)), ticked (isTicked), fav (isFav), toggle (std::move (onToggle)) {}
+    void getIdealSize (int& w, int& h) override;
+    void paint (juce::Graphics&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { const bool o = e.x < starW; if (o != over) { over = o; repaint(); } }
+    void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
+    static constexpr int starW = 26, tuck = 10;
+    juce::String text, hint; bool ticked, fav, over = false; std::function<bool()> toggle;
+};
+class StarButton final : public juce::Button
+{
+public:
+    StarButton() : Button ("Favorite") {}
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+};
 } // namespace ui
 
 class VacuumRiotEditor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
@@ -119,6 +141,9 @@ private:
     void timerCallback() override;
     void refresh();
     void showPresetMenu();
+    bool toggleFav (const juce::String& key);
+    juce::String currentFavKey() const;
+    void addFavRow (juce::PopupMenu&, int id, const juce::String& text, const juce::String& hint, bool ticked, const juce::String& key);
     void showRiffMenu();
     void showTab (int);
     void saveDialog();
@@ -143,6 +168,7 @@ private:
     juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
                      smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" };
     std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles, userRiffs;
+    Favourites favs; ui::StarButton star; juce::String starKey, starName;
     void saveRiffDialog();
     std::array<juce::TextButton, vr::numLockable> locks;
     ui::Wheel bend, mod;

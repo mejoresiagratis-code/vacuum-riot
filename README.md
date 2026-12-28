@@ -50,6 +50,10 @@ Voces y distorsión trabajan a 2× (hasta 96 kHz) con saturación ADAA.
 | CC74 | Desplaza TONE |
 | CC64 | Sustain |
 
+## Favoritos
+
+Pulsa la estrella de un preset o un riff en su menú, o la que hay junto al nombre del preset, y aparecerá en la columna FAVORITES. Se guardan en tu usuario de Windows (`%APPDATA%\Vacuum Riot\favorites.txt`): valen para todos los proyectos y se conservan al actualizar.
+
 ## BUZZ y MIX
 
 - **BUZZ** (bloque central) hace vibrar el tono muy deprisa, como los pitos de makina: fijo (STEADY), creciendo al mantener la nota (SWELL) o frenando (BRAKE). SWEEP marca cuánto tarda.

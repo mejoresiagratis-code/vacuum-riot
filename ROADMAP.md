@@ -17,18 +17,17 @@ Actualizado: 28-12-2026 · Versión publicada: **1.6.0 (build 26)** · Solo Wind
 ## Ahora: fase 4
 
 - [x] 1.6.0 probada y publicada
-- [ ] Repasar los 60 riffs y 80 presets: cuáles se quedan, cuáles se retocan
-- [ ] Ajustar DUCK con un bombo real: más corto o más largo
-- [ ] Ajustar los pitos (BUZZ) y los bajos con notas fantasma de oído, en un tema
+- [ ] Marcar favoritos y repasar los 60 riffs y 80 presets: cuáles se quedan, cuáles se retocan
+- [x] DUCK, BUZZ y notas fantasma probados en FL Studio
+- [x] Favoritos en los menús de presets y riffs (1.7.0, en pruebas)
 
 Los presets no se borran ni se cambian de orden, porque los proyectos guardan su posición. Los que no convenzan se retocan.
 
-## Siguiente: 1.7 (propuesta, por decidir)
+## Siguiente (propuesta, por decidir)
 
-1. **Favoritos** en los menús de presets y riffs: con 80 y 60 ya cuesta encontrar los buenos
-2. **DUCK con forma ajustable**: tiempo de recuperación y golpe doble o triple
-3. **Swing** en los riffs, para que el bajo ruede más
-4. **Riffs de 32 pasos**: ahora una frase en 1/16 dura un solo compás
+1. **DUCK con forma ajustable**: tiempo de recuperación y golpe doble o triple
+2. **Swing** en los riffs, para que el bajo ruede más
+3. **Riffs de 32 pasos**: ahora una frase en 1/16 dura un solo compás
 
 ## Más adelante
 

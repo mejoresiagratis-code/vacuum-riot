@@ -268,6 +268,33 @@ void StepGrid::mouseUp (const MouseEvent&)
     if (cur >= 0 && ! dragged) { auto s = start; s.on = ! s.on; p.editStep (cur, s); repaint(); }
     cur = -1;
 }
+void drawStar (Graphics& g, Rectangle<float> r, Colour c, bool filled)
+{
+    Path p; const float k = jmin (r.getWidth(), r.getHeight()) * 0.5f; p.addStar (r.getCentre(), 5, k * 0.45f, k);
+    g.setColour (c); if (filled) g.fillPath (p); else g.strokePath (p, PathStrokeType (1.3f));
+}
+void FavRow::getIdealSize (int& w, int& h)
+{
+    getLookAndFeel().getIdealPopupMenuItemSize (hint.isEmpty() ? text : text + "   " + hint, false, -1, w, h);
+    w += starW - tuck;
+}
+void FavRow::paint (Graphics& g)
+{
+    const bool hi = isItemHighlighted(); auto r = getLocalBounds(); const auto s = r.removeFromLeft (starW); r.setLeft (r.getX() - tuck);   // el margen del texto ya deja hueco
+    getLookAndFeel().drawPopupMenuItem (g, r, false, true, hi, ticked, false, text, hint, nullptr, nullptr);
+    drawStar (g, s.toFloat().withSizeKeepingCentre (15, 15), fav || over ? mustard : getLookAndFeel().findColour (PopupMenu::textColourId).withAlpha (0.35f), fav);
+}
+void FavRow::mouseUp (const MouseEvent& e)
+{
+    if (! getLocalBounds().contains (e.getPosition())) return;
+    if (e.x >= starW) { triggerMenuItem(); return; }
+    fav = toggle(); repaint();
+}
+void StarButton::paintButton (Graphics& g, bool over, bool)
+{
+    const bool onNow = getToggleState();
+    drawStar (g, getLocalBounds().toFloat().withSizeKeepingCentre (22, 22), onNow ? orange : ink.withAlpha (! isEnabled() ? 0.15f : over ? 0.9f : 0.5f), onNow);
+}
 } // namespace ui
 
 //==============================================================================
@@ -349,7 +376,8 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     combo (dTime, "dTime", "Tiempo del delay", { rFx.getX() + 148, rFx.getY() + 60, 64, 24 }, dTimeAtt);
 
     // Cabecera
-    button (prev, "Preset anterior", { 372, 24, 32, 34 }); button (preset, "Elegir preset", { 408, 24, 264, 34 }); button (next, "Preset siguiente", { 676, 24, 32, 34 });
+    button (prev, "Preset anterior", { 372, 24, 32, 34 }); button (preset, "Elegir preset", { 408, 24, 264, 34 }); content.addAndMakeVisible (star); star.setBounds (712, 24, 34, 34); star.onClick = [this] { toggleFav (starKey); starName.clear(); refresh(); };
+    button (next, "Preset siguiente", { 676, 24, 32, 34 });
     button (undo, "Recupera el sonido anterior a la última generación o cambio de preset", { 788, 24, 76, 34 });
     button (load, "Abrir un preset guardado", { 870, 24, 82, 34 }); button (save, "Guardar el sonido actual como preset", { 958, 24, 82, 34 });
     preset.setColour (TextButton::buttonColourId, glass); preset.setColour (TextButton::textColourOffId, mustard); preset.getProperties().set ("fs", 21.0);
@@ -502,6 +530,12 @@ void VacuumRiotEditor::paintPanel (Graphics& g)
 void VacuumRiotEditor::refresh()
 {
     preset.setButtonText (proc.getPresetName());
+    if (const auto now = proc.getPresetName() + "|" + String (proc.getPresetIndex()); now != starName)
+    {
+        starName = now; starKey = currentFavKey();
+        star.setEnabled (starKey.isNotEmpty()); star.setToggleState (starKey.isNotEmpty() && favs.has (starKey), dontSendNotification);
+        star.setTooltip (starKey.isNotEmpty() ? u8 ("Marcar este preset como favorito") : u8 ("Guarda el sonido con SAVE para poder marcarlo como favorito"));
+    }
     undo.setEnabled (proc.canUndo());
     for (int i = 0; i < vr::numLockable; ++i) locks[(size_t) i].setToggleState (proc.isLocked (i), dontSendNotification);
     const auto s = proc.getSampleInfo();
@@ -545,25 +579,44 @@ static void byCategory (PopupMenu& m, const List& list, AddItem&& add)
         for (int i = 0; i < (int) list.size(); ++i) if (c == list[(size_t) i].cat) add (i);
     }
 }
+String VacuumRiotEditor::currentFavKey() const
+{
+    const int i = proc.getPresetIndex();
+    if (isPositiveAndBelow (i, (int) vr::factoryPresets().size())) return Favourites::preset (String::fromUTF8 (vr::factoryPresets()[(size_t) i].name));
+    const auto name = proc.getPresetName();
+    if (name.isEmpty() || name != File::createLegalFileName (name)) return {};
+    const auto f = VacuumRiotProcessor::presetFolder().getChildFile (name + ".vriot");
+    return f.existsAsFile() ? Favourites::userFile (f) : String();
+}
+/** Devuelve si queda marcado. */
+bool VacuumRiotEditor::toggleFav (const String& key)
+{
+    if (! favs.toggle (key)) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", "No se pudieron guardar los favoritos.");
+    starName.clear();
+    return favs.has (key);
+}
+void VacuumRiotEditor::addFavRow (PopupMenu& m, int id, const String& text, const String& hint, bool ticked, const String& key)
+{
+    m.addCustomItem (id, std::make_unique<ui::FavRow> (text, hint, ticked, favs.has (key), [safe = Component::SafePointer<VacuumRiotEditor> (this), key] { return safe != nullptr && safe->toggleFav (key); }), nullptr, text);
+}
 void VacuumRiotEditor::showRiffMenu()
 {
     PopupMenu m; m.setLookAndFeel (&look);
     const auto& riffs = vr::factoryRiffs();
-    byCategory (m, riffs, [&] (int i)
-    {
-        const auto& f = riffs[(size_t) i];
-        PopupMenu::Item it (f.name); it.itemID = i + 1;
-        it.shortcutKeyDescription = String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3);
-        m.addItem (it);
-    });
-    m.addColumnBreak(); m.addSectionHeader ("USER");
+    favs.reload();
     userRiffs = VacuumRiotProcessor::riffFolder().findChildFiles (File::findFiles, false, "*.vriff"); userRiffs.sort();
-    for (int k = 0; k < jmin (200, userRiffs.size()); ++k)
-    {
-        PopupMenu::Item it (userRiffs[k].getFileNameWithoutExtension()); it.itemID = 2000 + k;
-        it.shortcutKeyDescription = VacuumRiotProcessor::riffHint (userRiffs[k]);
-        m.addItem (it);
-    }
+    const int nUser = jmin (200, userRiffs.size());
+    auto factory = [&] (int i) { const auto& f = riffs[(size_t) i]; addFavRow (m, i + 1, f.name, String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3), false, Favourites::riff (f.name)); };
+    auto user = [&] (int k) { addFavRow (m, 2000 + k, userRiffs[k].getFileNameWithoutExtension(), VacuumRiotProcessor::riffHint (userRiffs[k]), false, Favourites::userFile (userRiffs[k])); };
+    m.addSectionHeader ("FAVORITES");
+    const int before = m.getNumItems();
+    for (int i = 0; i < (int) riffs.size(); ++i) if (favs.has (Favourites::riff (riffs[(size_t) i].name))) factory (i);
+    for (int k = 0; k < nUser; ++k) if (favs.has (Favourites::userFile (userRiffs[k]))) user (k);
+    if (m.getNumItems() == before) m.addItem (-1, "Click a star", false);
+    m.addColumnBreak();
+    byCategory (m, riffs, factory);
+    m.addColumnBreak(); m.addSectionHeader ("USER");
+    for (int k = 0; k < nUser; ++k) user (k);
     m.addItem (1001, "+ Save this riff...");
     if (! userRiffs.isEmpty()) m.addItem (1002, "Open riff folder");
     m.addColumnBreak(); m.addSectionHeader ("OPTIONS");
@@ -584,13 +637,19 @@ void VacuumRiotEditor::showRiffMenu()
 void VacuumRiotEditor::showPresetMenu()
 {
     PopupMenu m; const auto& all = vr::factoryPresets(); const int cur = proc.getPresetIndex();
-    byCategory (m, all, [&] (int i) { m.addItem (i + 1, String::fromUTF8 (all[(size_t) i].name), true, i == cur); });
+    favs.reload(); starName.clear();
     userFiles = VacuumRiotProcessor::presetFolder().findChildFiles (File::findFiles, false, "*.vriot"); userFiles.sort();
-    if (! userFiles.isEmpty())
-    {
-        m.addColumnBreak(); m.addSectionHeader ("USER");
-        for (int i = 0; i < jmin (200, userFiles.size()); ++i) m.addItem (1000 + i, userFiles[i].getFileNameWithoutExtension(), true, cur < 0 && userFiles[i].getFileNameWithoutExtension() == proc.getPresetName());
-    }
+    const int nUser = jmin (200, userFiles.size());
+    auto factory = [&] (int i) { const auto name = String::fromUTF8 (all[(size_t) i].name); addFavRow (m, i + 1, name, {}, i == cur, Favourites::preset (name)); };
+    auto user = [&] (int k) { const auto name = userFiles[k].getFileNameWithoutExtension(); addFavRow (m, 1000 + k, name, {}, cur < 0 && name == proc.getPresetName(), Favourites::userFile (userFiles[k])); };
+    m.addSectionHeader ("FAVORITES");
+    const int before = m.getNumItems();
+    for (int i = 0; i < (int) all.size(); ++i) if (favs.has (Favourites::preset (String::fromUTF8 (all[(size_t) i].name)))) factory (i);
+    for (int k = 0; k < nUser; ++k) if (favs.has (Favourites::userFile (userFiles[k]))) user (k);
+    if (m.getNumItems() == before) m.addItem (-1, "Click a star", false);
+    m.addColumnBreak();
+    byCategory (m, all, factory);
+    if (nUser > 0) { m.addColumnBreak(); m.addSectionHeader ("USER"); for (int k = 0; k < nUser; ++k) user (k); }
     m.setLookAndFeel (&look);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (preset), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int r)
     {
