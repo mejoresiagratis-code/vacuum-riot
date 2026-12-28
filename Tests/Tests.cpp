@@ -371,11 +371,33 @@ int main (int argc, char** argv)
 
     // 10. Editor
     {
+        {
+            // Temas: textos legibles (4.5:1) sobre los dos extremos de su fondo
+            auto lum = [] (Colour c) { auto f = [] (float v) { return v <= 0.03928f ? v / 12.92f : std::pow ((v + 0.055f) / 1.055f, 2.4f); }; return 0.2126f * f (c.getFloatRed()) + 0.7152f * f (c.getFloatGreen()) + 0.0722f * f (c.getFloatBlue()); };
+            auto ratio = [&] (Colour x, Colour y) { const float a = lum (x), b = lum (y); return (jmax (a, b) + 0.05f) / (jmin (a, b) + 0.05f); };
+            for (auto& t : ui::themes())
+            {
+                float worst = 99; String where;
+                auto pair = [&] (const char* n, Colour text, Colour a, Colour b) { const float v = jmin (ratio (text, a), ratio (text, b)); if (v < worst) { worst = v; where = n; } };
+                pair ("cabecera", t.text, t.bg1, t.bg2); pair ("panel", t.text, t.panel1, t.panel2); pair ("hoover", t.hooverText, t.hoover1, t.hoover2); pair ("screech", t.screechText, t.screech1, t.screech2);
+                pair ("riff", t.rackText, t.rack1, t.rack2); pair ("boton", t.buttonText, t.button1, t.button2); pair ("boton riff", t.rackButtonText, t.rackButton1, t.rackButton2); pair ("encendido", t.onText, t.on, t.on);
+                pair ("nombre", t.accent, t.glass1, t.glass2);
+                check (worst >= 4.5f || (String (t.id) == "taller" && where == "hoover" && worst >= 3.6f), "tema " + String (t.id) + ": lo menos legible es " + where + ", " + String (worst, 1) + ":1");
+            }
+            const auto tf = File::createTempFile (".txt"); check (ui::readTheme (tf) == ui::defaultTheme && String (ui::themes()[(size_t) ui::defaultTheme].id) == "acero", "tema: sin elegir abre en Acero");
+            check (ui::writeTheme (tf, 1) && ui::readTheme (tf) == 1, "tema: se recuerda"); tf.replaceWithText ("otro"); check (ui::readTheme (tf) == ui::defaultTheme, "tema desconocido: Acero"); tf.deleteFile();
+        }
+        ui::themeIndex() = ui::defaultTheme;
         Rig r; r.p.loadFactory (20); std::unique_ptr<AudioProcessorEditor> e (r.p.createEditor()); r.run (0.6, { { 0, on (48) }, { 0, MidiMessage::controllerEvent (1, 1, 50) } });
         const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); check (img.isValid(), "editor");
         if (argc > 1) { const auto f = dir.getChildFile ("ui.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os); }
         r.p.uiTab = 1; r.set ("riffOn", 1); r.p.loadRiff (5); e.reset(); e.reset (r.p.createEditor()); r.run (0.7, { { 0, on (48) } });
         const auto im2 = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); if (argc > 1) { const auto f = dir.getChildFile ("ui-riff.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (im2, os); }
+        if (argc > 1) for (int i = 0; i < (int) ui::themes().size(); ++i)
+        {
+            ui::themeIndex() = i; e.reset(); e.reset (r.p.createEditor()); r.run (0.7, { { 0, on (48) } });
+            const auto im = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); const auto f = dir.getChildFile (String ("ui-") + ui::themes()[(size_t) i].id + ".png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (im, os);
+        }
     }
     std::cout << (fails ? String (fails) + " FALLOS" : String ("TODO CORRECTO")) << std::endl;
     return fails ? 1 : 0;

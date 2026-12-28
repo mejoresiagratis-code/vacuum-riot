@@ -24,97 +24,138 @@ Font logo (float h)
     return Font (FontOptions (t).withHeight (h));
 }
 
-Look::Look()
+namespace
 {
-    setColour (PopupMenu::backgroundColourId, paper); setColour (PopupMenu::textColourId, ink);
-    setColour (PopupMenu::highlightedBackgroundColourId, orange); setColour (PopupMenu::highlightedTextColourId, paper);
-    setColour (PopupMenu::headerTextColourId, petrol);
-    setColour (ComboBox::textColourId, ink); setColour (Label::textColourId, ink);
-    setColour (BubbleComponent::backgroundColourId, ink); setColour (BubbleComponent::outlineColourId, ink);
-    setColour (TooltipWindow::textColourId, paper);
-    setColour (Slider::textBoxTextColourId, ink);
+const Colour dark (0xff1c1810);                  // texto sobre los colores vivos
+Colour shade (float a) { return Colours::black.withAlpha (a); }
+bool rack (const Component& c) { return (bool) c.getProperties().getWithDefault ("rack", false); }
+void vertical (Graphics& g, Rectangle<float> r, Colour a, Colour b) { g.setGradientFill (ColourGradient (a, 0, r.getY(), b, 0, r.getBottom(), false)); }
+/** Pantalla hundida: sombra arriba, reflejo y filo de luz abajo. */
+void screen (Graphics& g, Rectangle<float> b, float corner)
+{
+    g.setColour (Colours::white.withAlpha (0.2f)); g.drawRoundedRectangle (b.reduced (0.5f).translated (0, 0.8f), corner, 1);
+    b = b.withTrimmedBottom (1);
+    vertical (g, b, T().glass1, T().glass2); g.fillRoundedRectangle (b, corner);
+    vertical (g, b.withHeight (9), shade (0.75f), shade (0)); g.fillRoundedRectangle (b, corner);
+    vertical (g, b.withHeight (b.getHeight() * 0.5f), Colours::white.withAlpha (0.05f), Colours::white.withAlpha (0.012f)); g.fillRoundedRectangle (b.withHeight (b.getHeight() * 0.5f), corner);
+    g.setColour (Colours::black); g.drawRoundedRectangle (b.reduced (0.5f), corner, 1);
+}
+struct Face { Colour a, b, text; };
+Face face (const Component& c, bool on)
+{
+    const auto role = c.getProperties()["role"].toString();
+    if (role == "accent" || (on && rack (c))) return { T().accent.brighter (on ? 0.0f : 0.18f), T().accent.darker (on ? 0.0f : 0.1f), dark };
+    if (on) return { T().on, T().on, T().onText };
+    return rack (c) ? Face { T().rackButton1, T().rackButton2, T().rackButtonText } : Face { T().button1, T().button2, T().buttonText };
+}
+void raised (Graphics& g, Rectangle<float> r, const Face& f, bool sunk, bool over, bool enabled, bool focus)
+{
+    const float al = enabled ? 1.0f : 0.5f;
+    if (! sunk) { g.setColour (shade (0.16f * al)); g.fillRoundedRectangle (r.translated (0, 2.2f), 5); g.setColour (shade (0.28f * al)); g.fillRoundedRectangle (r.translated (0, 1.2f), 4.5f); }
+    const float up = over && enabled ? 0.12f : 0.0f;
+    vertical (g, r, f.a.brighter (up).withMultipliedAlpha (al), f.b.brighter (up).withMultipliedAlpha (al)); g.fillRoundedRectangle (r, 4.5f);
+    if (sunk) { vertical (g, r.withHeight (6), shade (0.3f), shade (0)); g.fillRoundedRectangle (r, 4.5f); }
+    else { g.setColour (Colours::white.withAlpha (0.27f * al)); g.fillRect (r.getX() + 4, r.getY() + 1, r.getWidth() - 8, 1.0f); }
+    g.setColour (focus ? T().accent : shade (0.6f)); g.drawRoundedRectangle (r, 4.5f, focus ? 2.0f : 1.0f);
+}
+}
+
+void Look::apply()
+{
+    const auto& t = T();
+    setColour (PopupMenu::backgroundColourId, t.panel2); setColour (PopupMenu::textColourId, t.text);
+    setColour (PopupMenu::highlightedBackgroundColourId, t.accent); setColour (PopupMenu::highlightedTextColourId, dark);
+    setColour (PopupMenu::headerTextColourId, t.arc);
+    setColour (ComboBox::textColourId, t.buttonText); setColour (Label::textColourId, t.text);
+    setColour (TooltipWindow::textColourId, Colour (0xfff4f1e6));
 }
 void Look::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, Slider& s)
 {
+    const auto& t = T(); const auto zone = (Zone) (int) s.getProperties()["zone"];
     const auto b = Rectangle<int> (x, y, w, h).toFloat();
     const float R = jmin (b.getWidth(), b.getHeight()) * 0.5f - 1.0f;
     const auto c = b.getCentre();
     const bool big = R > 50;
-    const float ring = big ? 11.0f : 4.0f, rA = R - ring * 0.5f, ang = a0 + pos * (a1 - a0);
-    const auto arcCol = s.findColour (Slider::rotarySliderFillColourId), base = s.findColour (Slider::rotarySliderOutlineColourId);
-    auto arc = [&] (float f, float t, Colour col) { Path p; p.addCentredArc (c.x, c.y, rA, rA, 0, f, t, true); g.setColour (col); g.strokePath (p, PathStrokeType (ring)); };
+    const float ring = big ? 10.0f : 4.0f, rA = R - ring * 0.5f, ang = a0 + pos * (a1 - a0);
+    auto arc = [&] (float f, float e, Colour col) { Path p; p.addCentredArc (c.x, c.y, rA, rA, 0, f, e, true); g.setColour (col); g.strokePath (p, PathStrokeType (ring, PathStrokeType::curved, big ? PathStrokeType::butt : PathStrokeType::rounded)); };
     if (big)
     {
-        // Potenciometro central: naranja hacia el hoover, petroleo hacia el screech.
+        // Potenciometro central: color del hoover a la izquierda y del screech a la derecha.
         const float mid = 0.5f * (a0 + a1);
-        arc (a0, mid - 0.02f, orange.withAlpha (0.25f + 0.75f * (1 - pos))); arc (mid + 0.02f, a1, petrol.withAlpha (0.25f + 0.75f * pos));
+        arc (a0, mid - 0.02f, t.waveHoover.withAlpha (0.25f + 0.75f * (1 - pos))); arc (mid + 0.02f, a1, t.waveScreech.withAlpha (0.25f + 0.75f * pos));
     }
-    else { arc (a0, a1, base); if (pos > 0.002f) arc (a0, ang, arcCol); }
-
+    else
+    {
+        arc (a0, a1, zone == panelZone ? t.trackPanel : t.track);
+        if (pos > 0.002f) arc (a0, ang, zone == hooverZone ? t.arcHoover : zone == screechZone ? t.arcScreech : zone == rackZone ? t.accent : t.arc);
+    }
     const float k = R - ring - (big ? 7.0f : 3.0f);
-    g.setColour (Colours::black.withAlpha (0.28f)); g.fillEllipse (c.x - k, c.y - k + k * 0.12f, 2 * k, 2 * k);
-    // Corona estriada de baquelita
+    {
+        const Point<float> sc (c.x, c.y + k * 0.28f); const float sr = k * 1.2f;
+        ColourGradient sh (shade (0.42f), sc.x, sc.y, shade (0), sc.x + sr, sc.y, true); sh.addColour (0.6, shade (0.42f));
+        g.setGradientFill (sh); g.fillEllipse (sc.x - sr, sc.y - sr, 2 * sr, 2 * sr);
+    }
+    // Corona estriada: gira con el mando, pero la luz siempre viene de arriba
     Path skirt; const int teeth = big ? 40 : 18;
     for (int i = 0; i < teeth * 2; ++i)
     {
-        const float a = ang + MathConstants<float>::pi * (float) i / (float) teeth, q = i % 2 ? k : k * 0.955f;
+        const float a = ang + MathConstants<float>::pi * (float) i / (float) teeth, q = i % 2 ? k : k * 0.95f;
         const Point<float> pt (c.x + q * std::sin (a), c.y - q * std::cos (a));
         i == 0 ? skirt.startNewSubPath (pt) : skirt.lineTo (pt);
     }
     skirt.closeSubPath();
-    g.setColour (ink); g.fillPath (skirt);
-    const float cap = k * 0.74f;
-    g.setGradientFill (ColourGradient (Colour (0xff4a453f), c.x, c.y - cap, Colour (0xff2a2622), c.x, c.y + cap, false));
-    g.fillEllipse (c.x - cap, c.y - cap, 2 * cap, 2 * cap);
-    Path ptr; const float pw = jmax (2.6f, k * 0.09f);
-    ptr.addRoundedRectangle (-pw * 0.5f, -k * 0.97f, pw, k * 0.62f, pw * 0.4f);
-    g.setColour (s.isMouseOverOrDragging() || s.hasKeyboardFocus (true) ? mustard : paper);
+    vertical (g, { c.x - k, c.y - k, 2 * k, 2 * k }, t.skirt1, t.skirt2); g.fillPath (skirt);
+    const float cap = k * 0.74f; const Rectangle<float> cb (c.x - cap, c.y - cap, 2 * cap, 2 * cap);
+    g.setColour (shade (0.45f)); g.fillEllipse (cb.expanded (k * 0.03f));
+    vertical (g, cb, t.cap1, t.cap2); g.fillEllipse (cb);
+    g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.33f), 0, cb.getY(), shade (0.3f), 0, cb.getBottom(), false)); g.drawEllipse (cb.reduced (0.7f), big ? 2.0f : 1.2f);
+    Path ptr; const float pw = jmax (2.8f, k * 0.1f);
+    ptr.addRoundedRectangle (-pw * 0.5f, -k * 0.95f, pw, k * 0.58f, pw * 0.4f);
+    g.setColour (s.isMouseOverOrDragging() || s.hasKeyboardFocus (true) ? t.accent : t.pointer);
     g.fillPath (ptr, AffineTransform::rotation (ang).translated (c));
 }
 void Look::drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float, Slider::SliderStyle, Slider& s)
 {
     auto b = Rectangle<int> (x, y, w, h).toFloat().withTrimmedTop (-6).withTrimmedBottom (-6).getIntersection (s.getLocalBounds().toFloat()).reduced (4, 0);
-    g.setColour (ink); g.fillRoundedRectangle (b, 5);
+    ColourGradient body (Colours::black, 0, b.getY(), Colours::black, 0, b.getBottom(), false); body.addColour (0.5, T().skirt1.brighter (0.15f));
+    g.setGradientFill (body); g.fillRoundedRectangle (b, 6);
     // Rueda: las estrias se comprimen hacia los extremos
     const float norm = (pos - (float) y) / (float) jmax (1, h);
     for (int i = 0; i < 14; ++i)
     {
         const float a = -1.35f + 2.7f * (float) i / 13.0f, yy = b.getCentreY() + std::sin (a) * b.getHeight() * 0.46f;
-        g.setColour (paper.withAlpha (0.08f + 0.18f * std::cos (a))); g.fillRect (b.getX() + 3, yy, b.getWidth() - 6, 1.5f);
+        g.setColour (Colours::white.withAlpha (0.04f + 0.14f * std::cos (a))); g.fillRect (b.getX() + 3, yy, b.getWidth() - 6, 1.5f);
     }
-    g.setColour (s.findColour (Slider::thumbColourId));
-    g.fillRoundedRectangle (b.getX() + 2, b.getY() + 4 + norm * (b.getHeight() - 14), b.getWidth() - 4, 6, 2);
+    const Rectangle<float> th (b.getX() + 2, b.getY() + 4 + norm * (b.getHeight() - 14), b.getWidth() - 4, 6);
+    g.setColour (s.getName() == "mod" ? T().waveScreech : T().arc); g.fillRoundedRectangle (th, 2);
+    g.setColour (Colours::white.withAlpha (0.35f)); g.fillRect (th.getX() + 2, th.getY() + 0.6f, th.getWidth() - 4, 1.0f);
+    g.setColour (Colours::black); g.drawRoundedRectangle (b.reduced (0.5f), 6, 1);
 }
 void Look::drawButtonBackground (Graphics& g, Button& b, const Colour&, bool over, bool down)
 {
-    auto r = b.getLocalBounds().toFloat().reduced (1);
-    const bool on = b.getToggleState(), en = b.isEnabled();
-    auto col = b.findColour (on ? TextButton::buttonOnColourId : TextButton::buttonColourId);
-    if (over && en) col = col.brighter (on ? 0.12f : 0.25f);
-    if (! down && ! on) { g.setColour (ink.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0, 1.5f), 4); }
-    if (down) r = r.translated (0, 1);
-    g.setColour (col.withMultipliedAlpha (en ? 1.0f : 0.45f)); g.fillRoundedRectangle (r, 4);
-    g.setColour (b.hasKeyboardFocus (true) ? mustard : ink.withAlpha (0.75f)); g.drawRoundedRectangle (r, 4, b.hasKeyboardFocus (true) ? 2.0f : 1.0f);
+    auto r = b.getLocalBounds().toFloat().reduced (1).withTrimmedBottom (1);
+    if (b.getProperties()["role"] == "display") { screen (g, b.getLocalBounds().toFloat(), 5); if (over || b.hasKeyboardFocus (true)) { g.setColour (T().accent.withAlpha (0.5f)); g.drawRoundedRectangle (r, 5, 1); } return; }
+    const bool on = b.getToggleState();
+    raised (g, down ? r.translated (0, 1) : r, face (b, on), on || down, over, b.isEnabled(), b.hasKeyboardFocus (true));
 }
 void Look::drawButtonText (Graphics& g, TextButton& b, bool, bool down)
 {
     const float h = (float) b.getProperties().getWithDefault ("fs", 16.0);
     g.setFont (label (h));
-    g.setColour (b.findColour (b.getToggleState() ? TextButton::textColourOnId : TextButton::textColourOffId).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
+    g.setColour ((b.getProperties()["role"] == "display" ? T().accent : face (b, b.getToggleState()).text).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (4, 0).translated (0, down ? 1 : 0), Justification::centred, 1, 0.8f);
 }
-void Look::drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& c)
+void Look::drawComboBox (Graphics& g, int w, int h, bool down, int, int, int, int, ComboBox& c)
 {
-    const auto r = Rectangle<int> (w, h).toFloat().reduced (1);
-    g.setColour (paper); g.fillRoundedRectangle (r, 4);
-    g.setColour (c.hasKeyboardFocus (true) ? mustard : ink.withAlpha (0.75f)); g.drawRoundedRectangle (r, 4, 1);
+    const auto f = face (c, false);
+    raised (g, Rectangle<int> (w, h).toFloat().reduced (1).withTrimmedBottom (1), f, down, c.isMouseOver (true), c.isEnabled(), c.hasKeyboardFocus (true));
     Path p; const float x = (float) w - 11, y = (float) h * 0.5f; p.addTriangle (x - 4, y - 2, x + 4, y - 2, x, y + 3);
-    g.setColour (ink); g.fillPath (p);
+    g.setColour (f.text); g.fillPath (p);
 }
 void Look::positionComboBoxText (ComboBox& c, Label& l) { l.setBounds (2, 0, c.getWidth() - 18, c.getHeight()); l.setFont (label (16)); }
 static TextLayout tipLayout (const String& t)
 {
-    AttributedString s (t); s.setFont (label (16)); s.setColour (paper); s.setWordWrap (AttributedString::byWord);
+    AttributedString s (t); s.setFont (label (16)); s.setColour (Colour (0xfff4f1e6)); s.setWordWrap (AttributedString::byWord);
     TextLayout l; l.createLayout (s, 280); return l;
 }
 Rectangle<int> Look::getTooltipBounds (const String& t, Point<int> p, Rectangle<int> area)
@@ -122,15 +163,16 @@ Rectangle<int> Look::getTooltipBounds (const String& t, Point<int> p, Rectangle<
     const auto l = tipLayout (t); const int w = (int) l.getWidth() + 20, h = (int) l.getHeight() + 12;
     return Rectangle<int> (p.x > area.getCentreX() ? p.x - w - 12 : p.x + 20, p.y > area.getCentreY() ? p.y - h - 6 : p.y + 6, w, h).constrainedWithin (area);
 }
-void Look::drawTooltip (Graphics& g, const String& t, int w, int h) { g.fillAll (ink); tipLayout (t).draw (g, Rectangle<int> (w, h).toFloat().reduced (10, 6)); }
+void Look::drawTooltip (Graphics& g, const String& t, int w, int h) { g.fillAll (Colour (0xff1b1917)); g.setColour (T().accent.withAlpha (0.5f)); g.drawRect (0, 0, w, h); tipLayout (t).draw (g, Rectangle<int> (w, h).toFloat().reduced (10, 6)); }
 
 //==============================================================================
-Knob::Knob (AudioProcessorValueTreeState& s, const String& id, const String& t, Colour arc, Colour textCol, const String& tip) : text (t), col (textCol)
+Knob::Knob (AudioProcessorValueTreeState& s, const String& id, const String& t, Zone z, const String& tip) : text (t), zone (z)
 {
     slider.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-    slider.setColour (Slider::rotarySliderFillColourId, arc);
-    slider.setColour (Slider::rotarySliderOutlineColourId, textCol.withAlpha (0.25f));
+    slider.getProperties().set ("zone", (int) z);
+    slider.onDragStart = [this] { show (1000); }; slider.onDragEnd = [this] { show (15); };
+    slider.onValueChange = [this] { if (slider.isMouseOver (true) && ! slider.isMouseButtonDown()) show (25); else if (ticks > 0) repaint(); };
     slider.setTooltip (tip); slider.setTitle (s.getParameter (id)->getName (64));
     slider.setWantsKeyboardFocus (true); slider.setMouseClickGrabsKeyboardFocus (false);
     att = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (s, id, slider);
@@ -139,20 +181,24 @@ Knob::Knob (AudioProcessorValueTreeState& s, const String& id, const String& t, 
     addAndMakeVisible (slider);
 }
 void Knob::resized() { slider.setBounds (getLocalBounds().withTrimmedBottom (20)); }
+void Knob::show (int t) { ticks = t; repaint(); }
+void Knob::tick() { if (ticks > 0 && ! slider.isMouseButtonDown() && --ticks == 0) repaint(); }
 void Knob::paint (Graphics& g)
 {
-    g.setFont (label (getWidth() > 120 ? 20.0f : 16.0f)); g.setColour (col);
-    g.drawFittedText (text, getLocalBounds().removeFromBottom (19), Justification::centred, 1, 0.8f);
+    const auto& t = T();
+    // Mientras se mueve, el nombre deja sitio al valor.
+    g.setFont (label (getWidth() > 120 ? 20.0f : 16.0f));
+    g.setColour (zone == hooverZone ? t.hooverText : zone == screechZone ? t.screechText : zone == rackZone ? t.rackText : t.text);
+    g.drawFittedText (ticks > 0 ? slider.getTextFromValue (slider.getValue()) : text, getLocalBounds().removeFromBottom (19), Justification::centred, 1, 0.7f);
 }
 
-Segments::Segments (AudioProcessorValueTreeState& s, const String& id, StringArray ls, Colour on, const StringArray& tips)
+Segments::Segments (AudioProcessorValueTreeState& s, const String& id, StringArray ls, bool inRack, const StringArray& tips)
     : att (*s.getParameter (id), [this] (float v) { for (int i = 0; i < buttons.size(); ++i) buttons[i]->setToggleState (i == roundToInt (v), dontSendNotification); })
 {
     for (int i = 0; i < ls.size(); ++i)
     {
         auto* b = buttons.add (new TextButton (ls[i]));
-        b->setColour (TextButton::buttonOnColourId, on); b->setColour (TextButton::textColourOnId, on == mustard ? ink : paper);
-        b->setColour (TextButton::buttonColourId, paper); b->setColour (TextButton::textColourOffId, ink);
+        b->getProperties().set ("rack", inRack);
         b->getProperties().set ("fs", 14.0); b->setTooltip (tips[i]); b->setTitle (s.getParameter (id)->getName (64) + " " + ls[i]);
         b->onClick = [this, i] { att.setValueAsCompleteGesture ((float) i); };
         addAndMakeVisible (b);
@@ -168,9 +214,11 @@ void Segments::resized()
 void Scope::paint (Graphics& g)
 {
     auto b = getLocalBounds().toFloat();
-    g.setColour (glass); g.fillRoundedRectangle (b, 6);
-    g.setColour (col.withAlpha (0.18f));
-    g.fillRect (b.getX() + 8, b.getCentreY() - 0.5f, b.getWidth() - 16, 1.0f);
+    const auto col = hoover ? T().waveHoover : T().waveScreech;
+    screen (g, b, 7);
+    g.setColour (Colours::white.withAlpha (0.055f));
+    for (int i = 1; i < 12; ++i) g.fillRect (b.getWidth() * (float) i / 12.0f, 2.0f, 1.0f, b.getHeight() - 5);
+    for (int i = 1; i < 4; ++i) g.fillRect (2.0f, b.getHeight() * (float) i / 4.0f, b.getWidth() - 4, 1.0f);
     const auto& a = hoover ? p.scopeH : p.scopeS;
     constexpr int N = VacuumRiotProcessor::scopeSize, M = N - 1, len = 900;
     int s = (p.scopePos.load() - N + 8) & M;
@@ -183,45 +231,65 @@ void Scope::paint (Graphics& g)
         const float x = b.getX() + 8 + (b.getWidth() - 16) * (float) i / (float) len, y = b.getCentreY() - h * v;
         i == 0 ? w.startNewSubPath (x, y) : w.lineTo (x, y);
     }
+    Path area (w); area.lineTo (b.getRight() - 8, b.getCentreY()); area.lineTo (b.getX() + 8, b.getCentreY()); area.closeSubPath();
+    g.setColour (col.withAlpha (0.13f)); g.fillPath (area);
+    g.setColour (col.withAlpha (0.14f)); g.strokePath (w, PathStrokeType (5.0f, PathStrokeType::curved));
     g.setColour (col); g.strokePath (w, PathStrokeType (1.7f));
 }
 void Meter::paint (Graphics& g)
 {
-    g.setColour (glass); g.fillRoundedRectangle (getLocalBounds().toFloat(), 3);
-    const int n = 16; const float h = ((float) getHeight() - 6) / n, w = ((float) getWidth() - 8) * 0.5f;
+    screen (g, getLocalBounds().toFloat(), 5);
+    const int n = 16; const float h = ((float) getHeight() - 9) / n, w = ((float) getWidth() - 10) * 0.5f;
     for (int ch = 0; ch < 2; ++ch)
     {
         const float db = Decibels::gainToDecibels (ch ? r : l, -60.0f);
         for (int i = 0; i < n; ++i)
         {
             const float th = -45.0f + 45.0f * (float) i / (n - 1);
-            const auto c = th > -3 ? orange : th > -12 ? mustard : Colour (0xff7fb7a4);
+            const auto c = th > -3 ? Colour (0xffff4a26) : th > -12 ? Colour (0xfff6bd22) : Colour (0xff7fd0ae);
             g.setColour (db >= th - 0.5f ? c : c.withAlpha (0.13f));
-            g.fillRect (3 + (float) ch * (w + 2), 3 + h * (float) (n - 1 - i), w, h - 1.5f);
+            g.fillRect (4 + (float) ch * (w + 2), 4 + h * (float) (n - 1 - i), w, h - 1.5f);
         }
     }
 }
 void Wave::paint (Graphics& g)
 {
     auto b = getLocalBounds().toFloat().reduced (1);
-    g.setColour (glass); g.fillRoundedRectangle (b, 6);
-    if (over) { g.setColour (mustard); g.drawRoundedRectangle (b, 6, 2); }
+    screen (g, getLocalBounds().toFloat(), 7);
+    if (over) { g.setColour (T().accent); g.drawRoundedRectangle (b, 6, 2); }
     const bool has = ! data.empty();
     if (has)
     {
-        g.setColour (mustard.withAlpha (0.85f)); const float st = (b.getWidth() - 16) / (float) data.size(), mid = b.getCentreY() + 9;
+        g.setColour (T().accent.withAlpha (0.85f)); const float st = (b.getWidth() - 16) / (float) data.size(), mid = b.getCentreY() + 9;
         for (size_t i = 0; i < data.size(); ++i) { const float h = jmax (1.0f, data[i] * (b.getHeight() - 28)); g.fillRect (b.getX() + 8 + st * (float) i, mid - h * 0.5f, jmax (1.0f, st - 1), h); }
     }
-    g.setFont (label (16)); g.setColour (error ? orange.brighter (0.4f) : paper);
+    g.setFont (label (16)); g.setColour (error ? Colour (0xffff8a66) : Colour (0xfff4f1e6));
     g.drawFittedText (text, getLocalBounds().reduced (10, has ? 3 : 0), has ? Justification::topLeft : Justification::centred, has ? 1 : 2, 0.8f);
 }
 
+void EnvView::paint (Graphics& g)
+{
+    auto b = getLocalBounds().toFloat(); screen (g, b, 5); b = b.reduced (4, 4);
+    const auto X = [&] (float f) { return b.getX() + b.getWidth() * f; }; const auto Y = [&] (float lv) { return b.getBottom() - lv * b.getHeight(); };
+    const float a = 0.02f + 0.23f * v[0], d = a + 0.04f + 0.23f * v[1], r = 0.7f + 0.3f * v[3];
+    Path p; p.startNewSubPath (X (0), Y (0)); p.lineTo (X (a), Y (1)); p.quadraticTo (X (a + 0.02f), Y (v[2]), X (d), Y (v[2])); p.lineTo (X (0.68f), Y (v[2])); p.quadraticTo (X (0.7f), Y (0), X (r), Y (0));
+    g.setColour (T().arc.withAlpha (0.22f)); g.fillPath (p); g.setColour (T().arc); g.strokePath (p, PathStrokeType (1.5f));
+}
+void StepGrid::flashChanges (const vr::Riff& before)
+{
+    const auto now = p.riff.get (p.riffPart);
+    for (size_t i = 0; i < now.size(); ++i) flash[i] = now[i].pack() != before[i].pack() ? 45 : 0;
+    repaint();
+}
+void StepGrid::tick() { if (noteTicks > 0) --noteTicks; for (auto& f : flash) f = jmax (0, f - 1); }
+
 void StepGrid::paint (Graphics& g)
 {
+    const Colour paper (0xfff4f1e6), ink = dark; const auto mustard = T().accent, hot = T().hot;
     const int part = p.riffPart, len = roundToInt (p.apvts.getRawParameterValue ("riffLen")->load()), shown = p.riff.shown.load(), now = shown >= 0 && shown / vr::kSteps == part ? shown % vr::kSteps : -1;
     const auto r = p.riff.get (part);
     const float w = (float) getWidth() / vr::kSteps, ph = (float) (getHeight() - 2 * rowH);
-    g.setColour (glass); g.fillRoundedRectangle (getLocalBounds().toFloat(), 6);
+    screen (g, getLocalBounds().toFloat(), 7);
     for (int i = 0; i < vr::kSteps; ++i)
     {
         const auto& s = r[(size_t) i]; const float x = w * (float) i; const bool in = i < len;
@@ -232,9 +300,12 @@ void StepGrid::paint (Graphics& g)
         g.setColour (paper.withAlpha (0.16f * dim)); g.fillRect (x + 3, mid - 0.5f, w - 6, 1.0f);
         if (s.on)
         {
-            const auto c = (s.accent ? orange.brighter (0.15f) : s.ghost ? mustard.withAlpha (0.45f) : mustard).withMultipliedAlpha (dim);
-            g.setColour (c.withMultipliedAlpha (0.35f)); g.fillRect (x + 4, jmin (y, mid), w - 8, std::abs (y - mid));
+            const auto c = (s.accent ? hot : s.ghost ? mustard.withAlpha (0.45f) : mustard).withMultipliedAlpha (dim);
+            g.setGradientFill (ColourGradient (c.withMultipliedAlpha (0.45f), 0, y, c.withMultipliedAlpha (0.12f), 0, mid, false));
+            if (s.semi != 0) g.fillRect (x + 4, jmin (y, mid), w - 8, std::abs (y - mid));
+            g.setColour (c.withMultipliedAlpha (0.2f)); g.fillRoundedRectangle (x + 1, y - 5, w - 2, 10, 4);
             g.setColour (c); g.fillRoundedRectangle (x + 3, y - 3, w - 6, 6, 2);
+            g.setColour (Colours::white.withAlpha (0.35f * dim)); g.fillRect (x + 5, y - 2.4f, w - 10, 1.0f);
             g.setFont (label (13)); g.setColour (paper.withAlpha (dim));
             g.drawText (s.semi > 0 ? "+" + String (s.semi) : String (s.semi), Rectangle<float> (x, s.semi >= 0 ? mid + 3 : mid - 17, w, 14), Justification::centred);
         }
@@ -244,7 +315,13 @@ void StepGrid::paint (Graphics& g)
             g.setColour (on ? c.withMultipliedAlpha (dim) : paper.withAlpha (0.08f * dim)); g.fillRoundedRectangle (b, 2);
             g.setFont (label (11)); g.setColour (on ? ink.withAlpha (dim) : paper.withAlpha (0.45f * dim)); g.drawText (t, b, Justification::centred);
         };
-        cell (ph, s.accent || s.ghost, s.ghost ? paper.withAlpha (0.6f) : orange.brighter (0.15f), s.ghost ? "GHOST" : "ACC"); cell (ph + rowH, s.slide, Colour (0xff4fc3c4), "SLIDE");
+        cell (ph, s.accent || s.ghost, s.ghost ? paper.withAlpha (0.6f) : hot, s.ghost ? "GHOST" : "ACC"); cell (ph + rowH, s.slide, T().waveScreech, "SLIDE");
+    }
+    // Pasos que acaban de cambiar con VARY o NEW RIFF
+    for (int i = 0; i < vr::kSteps; ++i) if (const int f = flash[(size_t) i]; f > 0)
+    {
+        const float al = jmin (1.0f, (float) f / 25.0f); const Rectangle<float> b (w * (float) i + 1, 1, w - 2, (float) getHeight() - 3);
+        g.setColour (Colours::white.withAlpha (0.16f * al)); g.fillRoundedRectangle (b, 4); g.setColour (Colours::white.withAlpha (0.9f * al)); g.drawRoundedRectangle (b, 4, 1.6f);
     }
     if (noteTicks > 0)
     {
@@ -288,7 +365,7 @@ void FavRow::paint (Graphics& g)
 {
     const bool hi = isItemHighlighted(); auto r = getLocalBounds(); const auto s = r.removeFromLeft (starW); r.setLeft (r.getX() - tuck);   // el margen del texto ya deja hueco
     getLookAndFeel().drawPopupMenuItem (g, r, false, true, hi, ticked, false, text, hint, nullptr, nullptr);
-    drawStar (g, s.toFloat().withSizeKeepingCentre (15, 15), fav || over ? mustard : getLookAndFeel().findColour (PopupMenu::textColourId).withAlpha (0.35f), fav);
+    drawStar (g, s.toFloat().withSizeKeepingCentre (15, 15), fav || over ? (isItemHighlighted() ? dark : T().accent) : getLookAndFeel().findColour (PopupMenu::textColourId).withAlpha (0.35f), fav);
 }
 void FavRow::mouseUp (const MouseEvent& e)
 {
@@ -299,7 +376,30 @@ void FavRow::mouseUp (const MouseEvent& e)
 void StarButton::paintButton (Graphics& g, bool over, bool)
 {
     const bool onNow = getToggleState();
-    drawStar (g, getLocalBounds().toFloat().withSizeKeepingCentre (22, 22), onNow ? orange : ink.withAlpha (! isEnabled() ? 0.15f : over ? 0.9f : 0.5f), onNow);
+    drawStar (g, getLocalBounds().toFloat().withSizeKeepingCentre (22, 22), onNow ? T().accent : T().text.withAlpha (! isEnabled() ? 0.15f : over ? 0.9f : 0.5f), onNow);
+}
+void ThemeButton::paintButton (Graphics& g, bool over, bool down)
+{
+    raised (g, getLocalBounds().toFloat().reduced (1).withTrimmedBottom (1), face (*this, false), down, over, true, hasKeyboardFocus (true));
+    const auto b = getLocalBounds().toFloat().withSizeKeepingCentre (15, 15).translated (0, -0.5f); g.setColour (T().buttonText); g.drawEllipse (b, 1.5f);
+    Path h; h.addPieSegment (b, 0, MathConstants<float>::pi, 0); g.fillPath (h);
+}
+void Keys::drawWhiteNote (int n, Graphics& g, Rectangle<float> a, bool isDown, bool isOver, Colour, Colour)
+{
+    const auto k = isDown ? T().arc : isOver ? T().key.interpolatedWith (T().accent, 0.3f) : T().key;
+    ColourGradient f (k.darker (0.2f), 0, a.getY(), k.darker (isDown ? 0.0f : 0.12f), 0, a.getBottom(), false); f.addColour (0.12, k); f.addColour (0.92, k);
+    g.setGradientFill (f); g.fillRect (a);
+    if (! isDown) { g.setColour (shade (0.15f)); g.fillRect (a.withTop (a.getBottom() - 3)); }
+    g.setColour (shade (0.38f)); g.fillRect (a.withLeft (a.getRight() - 1));
+    if (const auto t = getWhiteNoteText (n); t.isNotEmpty()) { g.setColour (dark); g.setFont (label (12)); g.drawText (t, a.withTrimmedBottom (6).removeFromBottom (14), Justification::centred); }
+}
+void Keys::drawBlackNote (int, Graphics& g, Rectangle<float> a, bool isDown, bool isOver, Colour)
+{
+    g.setColour (shade (0.3f)); g.fillRoundedRectangle (a.translated (1.5f, 2.5f).withTrimmedBottom (2), 2);
+    const auto k = isDown ? T().arc : isOver ? T().keyBlack.interpolatedWith (T().accent, 0.3f) : T().keyBlack;
+    ColourGradient f (k.darker (0.8f), a.getX(), 0, k.darker (0.8f), a.getRight(), 0, false); f.addColour (0.22, k.brighter (0.15f)); f.addColour (0.78, k);
+    a = a.withTrimmedBottom (3); g.setGradientFill (f); g.fillRoundedRectangle (a.withTrimmedTop (-3), 2);
+    g.setColour (Colours::white.withAlpha (isDown ? 0.05f : 0.13f)); g.fillRect (a.reduced (2.5f, 0).withTop (a.getBottom() - 5).withHeight (2));
 }
 } // namespace ui
 
@@ -307,65 +407,66 @@ void StarButton::paintButton (Graphics& g, bool over, bool)
 using namespace ui;
 
 VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
-    : AudioProcessorEditor (p), proc (p), scopeH (p, true, orange.brighter (0.3f)), scopeS (p, false, Colour (0xff4fc3c4)),
-      hMode (p.apvts, "hMode", { "DOWN", "UP", "WAIL" }, ink, { u8 ("Cae desde arriba hasta la nota"), u8 ("Sube desde abajo hasta la nota"), u8 ("Aullido clásico: arranca grave, sobrepasa la nota, se asienta y cae al soltar") }),
-      sMode (p.apvts, "sMode", { "DOWN", "UP" }, ink, { u8 ("Cae desde arriba hasta la nota"), u8 ("Sube desde abajo hasta la nota") }),
-      voices (p.apvts, "voices", { "POLY", "MONO", "LEGATO" }, ink, { "8 voces", u8 ("Una voz; cada nota reinicia la envolvente"), u8 ("Una voz; las notas ligadas no reinician la envolvente") }),
-      smpMode (p.apvts, "smpMode", { "DOWN", "OFF", "UP" }, mustard, { u8 ("El tono cae hasta la nota"), "Sin barrido de tono", u8 ("El tono sube hasta la nota") }),
-      smpOn (p.apvts, "smpOn", { "OFF", "ON" }, mustard, { "Silencia la capa de audio importado", "Activa la capa de audio importado" }),
-      riffOn (p.apvts, "riffOn", { "OFF", "ON" }, mustard, { "Las teclas suenan directamente", u8 ("Mantén una tecla y suena el riff a partir de esa nota") }), grid (p),
+    : AudioProcessorEditor (p), proc (p), scopeH (p, true), scopeS (p, false), envView (p.apvts),
+      hMode (p.apvts, "hMode", { "DOWN", "UP", "WAIL" }, false, { u8 ("Cae desde arriba hasta la nota"), u8 ("Sube desde abajo hasta la nota"), u8 ("Aullido clásico: arranca grave, sobrepasa la nota, se asienta y cae al soltar") }),
+      sMode (p.apvts, "sMode", { "DOWN", "UP" }, false, { u8 ("Cae desde arriba hasta la nota"), u8 ("Sube desde abajo hasta la nota") }),
+      voices (p.apvts, "voices", { "POLY", "MONO", "LEGATO" }, false, { "8 voces", u8 ("Una voz; cada nota reinicia la envolvente"), u8 ("Una voz; las notas ligadas no reinician la envolvente") }),
+      smpMode (p.apvts, "smpMode", { "DOWN", "OFF", "UP" }, true, { u8 ("El tono cae hasta la nota"), "Sin barrido de tono", u8 ("El tono sube hasta la nota") }),
+      smpOn (p.apvts, "smpOn", { "OFF", "ON" }, true, { "Silencia la capa de audio importado", "Activa la capa de audio importado" }),
+      riffOn (p.apvts, "riffOn", { "OFF", "ON" }, true, { "Las teclas suenan directamente", u8 ("Mantén una tecla y suena el riff a partir de esa nota") }), grid (p),
       keys (p.keyboard, MidiKeyboardComponent::horizontalKeyboard)
 {
-    setLookAndFeel (&look);
+    setLookAndFeel (&look); look.apply(); themeSeen = themeIndex();
+    content.addAndMakeVisible (backdrop); backdrop.setBounds (0, 0, W, H); backdrop.setInterceptsMouseClicks (false, false); backdrop.setOpaque (true); backdrop.setBufferedToImage (true);
     addAndMakeVisible (content);
-    const auto pc = paper;
 
     // HOOVER
     int x = rHoover.getX() + 10, y = rHoover.getY() + 140;
-    knob ("hDetune", "DETUNE", mustard, pc, "Desafina y abre en estéreo las cinco sierras", x, y, 74, 84);
-    knob ("hPulse",  "PULSE",  mustard, pc, "Modulación de los cortes de la sierra: el batido típico del hoover", x + 75, y, 74, 84);
-    knob ("hSub",    "SUB",    mustard, pc, "Pulso del 25 % dos octavas por debajo", x + 150, y, 74, 84);
-    knob ("hChorus", "CHORUS", mustard, pc, "Chorus estéreo de dos retardos", x + 225, y, 74, 84);
-    knob ("hPitch",  "PITCH",  mustard, pc, "Recorrido del barrido de tono (hasta 24 semitonos)", x + 300, y, 74, 84);
+    knob ("hDetune", "DETUNE", hooverZone, "Desafina y abre en estéreo las cinco sierras", x, y, 74, 84);
+    knob ("hPulse",  "PULSE",  hooverZone, "Modulación de los cortes de la sierra: el batido típico del hoover", x + 75, y, 74, 84);
+    knob ("hSub",    "SUB",    hooverZone, "Pulso del 25 % dos octavas por debajo", x + 150, y, 74, 84);
+    knob ("hChorus", "CHORUS", hooverZone, "Chorus estéreo de dos retardos", x + 225, y, 74, 84);
+    knob ("hPitch",  "PITCH",  hooverZone, "Recorrido del barrido de tono (hasta 24 semitonos)", x + 300, y, 74, 84);
     // MOTION
-    knob ("blend", "BLEND", orange, ink, "Mezcla entre los dos motores: izquierda hoover, derecha screech", rMotion.getX() + 29, rMotion.getY() + 4, 154, 138);
-    knob ("sweep", "SWEEP", orange, ink, "Duración del barrido de tono de ambos motores. También marca cuánto tarda BUZZ en aparecer o frenar", rMotion.getX() + 10, rMotion.getY() + 141, 64, 60);
-    knob ("glide", "GLIDE", orange, ink, "Portamento entre notas", rMotion.getX() + 74, rMotion.getY() + 141, 64, 60);
-    knob ("buzz", "BUZZ", orange, ink, "Vibración muy rápida del tono: el zumbido de los pitos de makina", rMotion.getX() + 138, rMotion.getY() + 141, 64, 60);
+    knob ("blend", "BLEND", panelZone, "Mezcla entre los dos motores: izquierda hoover, derecha screech", rMotion.getX() + 29, rMotion.getY() + 4, 154, 138);
+    knob ("sweep", "SWEEP", panelZone, "Duración del barrido de tono de ambos motores. También marca cuánto tarda BUZZ en aparecer o frenar", rMotion.getX() + 10, rMotion.getY() + 141, 64, 60);
+    knob ("glide", "GLIDE", panelZone, "Portamento entre notas", rMotion.getX() + 74, rMotion.getY() + 141, 64, 60);
+    knob ("buzz", "BUZZ", panelZone, "Vibración muy rápida del tono: el zumbido de los pitos de makina", rMotion.getX() + 138, rMotion.getY() + 141, 64, 60);
     // SCREECH
     x = rScreech.getX() + 7;
     const int kw = 63;
-    knob ("sFm",    "FM",     mustard, pc, "Índice de FM: de silbido limpio a metal roto", x, y, kw, 84);
-    knob ("sTone",  "TONE",   mustard, pc, "Frecuencia del pico resonante. Sigue al teclado; CC74 la desplaza", x + kw, y, kw, 84);
-    knob ("sReso",  "RESO",   mustard, pc, "Resonancia y segundo formante: cuanto más alta, más grito", x + kw * 2, y, kw, 84);
-    knob ("sDrive", "DRIVE",  mustard, pc, "Saturación antes y después del filtro", x + kw * 3, y, kw, 84);
-    knob ("sMove",  "MOVE",   mustard, pc, "Movimiento del filtro y la FM. La rueda de modulación lo empuja", x + kw * 4, y, kw, 84);
-    knob ("sPitch", "PITCH",  mustard, pc, "Recorrido del barrido de tono (hasta 24 semitonos)", x + kw * 5, y, kw, 84);
+    knob ("sFm",    "FM",     screechZone, "Índice de FM: de silbido limpio a metal roto", x, y, kw, 84);
+    knob ("sTone",  "TONE",   screechZone, "Frecuencia del pico resonante. Sigue al teclado; CC74 la desplaza", x + kw, y, kw, 84);
+    knob ("sReso",  "RESO",   screechZone, "Resonancia y segundo formante: cuanto más alta, más grito", x + kw * 2, y, kw, 84);
+    knob ("sDrive", "DRIVE",  screechZone, "Saturación antes y después del filtro", x + kw * 3, y, kw, 84);
+    knob ("sMove",  "MOVE",   screechZone, "Movimiento del filtro y la FM. La rueda de modulación lo empuja", x + kw * 4, y, kw, 84);
+    knob ("sPitch", "PITCH",  screechZone, "Recorrido del barrido de tono (hasta 24 semitonos)", x + kw * 5, y, kw, 84);
     // ENVELOPE
     y = rEnv.getY() + 34; x = rEnv.getX() + 6;
-    knob ("attack", "ATTACK", orange, ink, "Tiempo de ataque", x, y, 66, 86);
-    knob ("decay", "DECAY", orange, ink, "Tiempo de caída hasta el sustain", x + 66, y, 66, 86);
-    knob ("sustain", "SUSTAIN", orange, ink, "Nivel mientras se mantiene la nota", x + 132, y, 66, 86);
-    knob ("release", "RELEASE", orange, ink, "Tiempo de extinción al soltar", x + 198, y, 66, 86);
+    knob ("attack", "ATTACK", panelZone, "Tiempo de ataque", x, y, 66, 86);
+    knob ("decay", "DECAY", panelZone, "Tiempo de caída hasta el sustain", x + 66, y, 66, 86);
+    knob ("sustain", "SUSTAIN", panelZone, "Nivel mientras se mantiene la nota", x + 132, y, 66, 86);
+    knob ("release", "RELEASE", panelZone, "Tiempo de extinción al soltar", x + 198, y, 66, 86);
     // FX
     x = rFx.getX() + 8;
-    knob ("dist", "DISTORTION", orange, ink, "Distorsión global con antialiasing", x, y, 74, 86);
-    knob ("delay", "DELAY", orange, ink, "Delay ping-pong sincronizado al tempo", x + 74, y, 64, 86);
-    knob ("reverb", "REVERB", orange, ink, "Cantidad de reverb", x + 206, y, 66, 86);
-    knob ("output", "OUTPUT", orange, ink, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 160, y, 52, 86);
-    knob ("lowCut", "LOW CUT", petrol, ink, "Quita graves para dejar sitio al bombo. Leads y screeches: unos 150 Hz", rOut.getX() + 4, y, 52, 86);
-    knob ("duck", "DUCK", petrol, ink, "Baja el volumen en cada negra, como un sidechain con el bombo. Al 65 % baja unos 9 dB", rOut.getX() + 56, y, 52, 86);
-    knob ("duckRel", "LENGTH", petrol, ink, "Cuánto tarda DUCK en volver. Corto: golpe seco. Largo: bombeo", rOut.getX() + 108, y, 52, 86);
+    knob ("dist", "DISTORTION", panelZone, "Distorsión global con antialiasing", x, y, 74, 86);
+    knob ("delay", "DELAY", panelZone, "Delay ping-pong sincronizado al tempo", x + 74, y, 64, 86);
+    knob ("reverb", "REVERB", panelZone, "Cantidad de reverb", x + 206, y, 66, 86);
+    knob ("output", "OUTPUT", panelZone, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 160, y, 52, 86);
+    knob ("lowCut", "LOW CUT", panelZone, "Quita graves para dejar sitio al bombo. Leads y screeches: unos 150 Hz", rOut.getX() + 4, y, 52, 86);
+    knob ("duck", "DUCK", panelZone, "Baja el volumen en cada negra, como un sidechain con el bombo. Al 65 % baja unos 9 dB", rOut.getX() + 56, y, 52, 86);
+    knob ("duckRel", "LENGTH", panelZone, "Cuánto tarda DUCK en volver. Corto: golpe seco. Largo: bombeo", rOut.getX() + 108, y, 52, 86);
     // SAMPLE
     y = rSmp.getY() + 62; x = rSmp.getX() + 408;
     const char* sm[][3] { { "smpVol", "VOLUME", "Nivel del audio importado" }, { "smpA", "ATTACK", "Ataque del audio importado" }, { "smpD", "DECAY", "Caída del audio importado" },
                           { "smpS", "SUSTAIN", "Nivel sostenido del audio importado" }, { "smpR", "RELEASE", "Extinción del audio importado" }, { "smpDrive", "DRIVE", "Saturación del audio importado" },
                           { "smpSweep", "SWEEP", "Recorrido del barrido de tono, en semitonos" }, { "smpTime", "TIME", "Duración del barrido de tono" } };
-    for (int i = 0; i < 8; ++i) knob (sm[i][0], sm[i][1], mustard, pc, sm[i][2], x + i * 75, y, 74, 80);
+    for (int i = 0; i < 8; ++i) knob (sm[i][0], sm[i][1], rackZone, sm[i][2], x + i * 75, y, 74, 80);
 
-    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &buzzRate, &buzzMode, &duckPat, &bend, &mod, &keys }) content.addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &envView, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &buzzRate, &buzzMode, &duckPat, &bend, &mod, &keys }) content.addAndMakeVisible (c);
     scopeH.setBounds (rHoover.getX() + 14, rHoover.getY() + 46, rHoover.getWidth() - 28, 86);
     scopeS.setBounds (rScreech.getX() + 14, rScreech.getY() + 46, rScreech.getWidth() - 28, 86);
+    envView.setBounds (rEnv.getX() + 98, rEnv.getY() + 8, 112, 22);
     hMode.setBounds (rHoover.getRight() - 172, rHoover.getBottom() - 33, 162, 24);
     sMode.setBounds (rScreech.getRight() - 122, rScreech.getBottom() - 33, 112, 24);
     voices.setBounds (rMotion.getX() + 14, rMotion.getBottom() - 32, 186, 24);
@@ -386,16 +487,17 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     // Cabecera
     button (prev, "Preset anterior", { 372, 24, 32, 34 }); button (preset, "Elegir preset", { 408, 24, 264, 34 }); content.addAndMakeVisible (star); star.setBounds (712, 24, 34, 34); star.onClick = [this] { toggleFav (starKey); starName.clear(); refresh(); };
     button (next, "Preset siguiente", { 676, 24, 32, 34 });
+    content.addAndMakeVisible (themeButton); themeButton.setBounds (749, 24, 34, 34); themeButton.setTooltip ("Tema de color"); themeButton.setMouseClickGrabsKeyboardFocus (false); themeButton.onClick = [this] { showThemeMenu(); };
     button (undo, "Recupera el sonido anterior a la última generación o cambio de preset", { 788, 24, 76, 34 });
     button (load, "Abrir un preset guardado", { 870, 24, 82, 34 }); button (save, "Guardar el sonido actual como preset", { 958, 24, 82, 34 });
-    preset.setColour (TextButton::buttonColourId, glass); preset.setColour (TextButton::textColourOffId, mustard); preset.getProperties().set ("fs", 21.0);
+    preset.getProperties().set ("role", "display"); preset.getProperties().set ("fs", 21.0);
     prev.onClick = [this] { proc.stepPreset (-1); refresh(); }; next.onClick = [this] { proc.stepPreset (1); refresh(); };
     preset.onClick = [this] { showPresetMenu(); }; undo.onClick = [this] { proc.undo(); refresh(); };
     save.onClick = [this] { saveDialog(); }; load.onClick = [this] { loadDialog(); };
 
     button (chaos, "Inventa un sonido nuevo. Respeta los bloques con LOCK", { rGen.getX(), rGen.getY(), rGen.getWidth(), 72 });
     button (mutate, "Variación cercana del sonido actual. Respeta los bloques con LOCK", { rGen.getX(), rGen.getY() + 82, rGen.getWidth(), 46 });
-    chaos.setColour (TextButton::buttonColourId, mustard); chaos.getProperties().set ("fs", 30.0); mutate.getProperties().set ("fs", 21.0);
+    chaos.getProperties().set ("role", "accent"); chaos.getProperties().set ("fs", 30.0); mutate.getProperties().set ("fs", 21.0);
     chaos.onClick = [this] { proc.chaos(); refresh(); }; mutate.onClick = [this] { proc.mutate(); refresh(); };
 
     const Rectangle<int> lb[] { { rHoover.getRight() - 60, rHoover.getY() + 11, 50, 24 }, { rScreech.getRight() - 60, rScreech.getY() + 11, 50, 24 },
@@ -404,7 +506,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     {
         auto& b = locks[(size_t) i]; b.setButtonText ("LOCK"); b.setClickingTogglesState (true);
         button (b, "Protege este bloque de NEW RIOT, MUTATE y RIFFS", lb[i]);
-        b.setColour (TextButton::buttonOnColourId, ink); b.setColour (TextButton::textColourOnId, mustard); b.getProperties().set ("fs", 13.0);
+        b.getProperties().set ("fs", 13.0);
         b.onClick = [this, i] { proc.setLocked (i, locks[(size_t) i].getToggleState()); };
     }
 
@@ -425,38 +527,33 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     riffOn.setBounds (rx + 228, ry + 14, 84, 24); content.addAndMakeVisible (riffOn);
     combo (riffRate, "riffRate", "Valor de cada paso", { rx + 372, ry + 14, 76, 24 }, riffRateAtt); content.addAndMakeVisible (riffRate);
     button (riffMenu, "Riffs de fábrica, con su sonido y velocidad. Los bloques con LOCK no cambian", { rx + 458, ry + 12, 66, 28 });
-    button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 530, ry + 12, 84, 28 }); riffNew.setColour (TextButton::buttonColourId, mustard);
+    button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 530, ry + 12, 84, 28 }); riffNew.getProperties().set ("role", "accent");
     content.addAndMakeVisible (midiDrag); button (midiDrag, "Arrastra este botón a una pista MIDI de tu DAW. Usa la última tecla tocada como nota base", { rx + 688, ry + 12, 88, 28 });
-    button (riffVary, "Variación de la frase que ves, sea de fábrica, tuya o de un MIDI. Conserva el primer paso y el tono", { rx + 620, ry + 12, 62, 28 }); riffVary.setColour (TextButton::buttonColourId, mustard);
+    button (riffVary, "Variación de la frase que ves, sea de fábrica, tuya o de un MIDI. Conserva el primer paso y el tono", { rx + 620, ry + 12, 62, 28 }); riffVary.getProperties().set ("role", "accent");
     button (midiIn, "Convierte un archivo MIDI en riff, hasta 32 pasos. También puedes soltarlo encima del plugin", { rx + 782, ry + 12, 82, 28 });
     button (partA, "Ver y editar la parte A", { rx + 880, ry + 12, 30, 28 }); button (partB, "Ver y editar la parte B. Si está vacía, nace como variación de A", { rx + 914, ry + 12, 30, 28 });
     button (partAB, "Toca A y después B: el doble de pasos", { rx + 948, ry + 12, 58, 28 });
-    for (auto* t : { &partA, &partB, &partAB }) { t->setColour (TextButton::buttonOnColourId, mustard); t->setColour (TextButton::textColourOnId, ink); }
     partA.onClick = [this] { proc.riffPart = 0; refresh(); grid.repaint(); };
     partB.onClick = [this] { if (proc.apvts.getRawParameterValue ("riffAB")->load() < 0.5f) proc.setTwoParts (true); proc.riffPart = 1; refresh(); grid.repaint(); };
     partAB.onClick = [this] { proc.setTwoParts (proc.apvts.getRawParameterValue ("riffAB")->load() < 0.5f); refresh(); grid.repaint(); };
-    riffVary.onClick = [this] { proc.varyRiff (proc.riffPart); grid.repaint(); refresh(); };
+    riffVary.onClick = [this] { const auto was = proc.riff.get (proc.riffPart); proc.varyRiff (proc.riffPart); grid.flashChanges (was); refresh(); };
     midiIn.onClick = [this] { midiDialog(); };
-    auto& kl = knob ("riffLen", "LENGTH", mustard, pc, "Número de pasos de cada parte", rx + 852, ry + 48, 54, 84);
-    auto& kg = knob ("riffGate", "GATE", mustard, pc, "Duración de cada nota", rx + 906, ry + 48, 54, 84);
-    auto& ks = knob ("riffSwing", "SWING", mustard, pc, "Retrasa los pasos pares para que el riff ruede. 33 %: tresillo", rx + 960, ry + 48, 54, 84);
+    auto& kl = knob ("riffLen", "LENGTH", rackZone, "Número de pasos de cada parte", rx + 852, ry + 48, 54, 84);
+    auto& kg = knob ("riffGate", "GATE", rackZone, "Duración de cada nota", rx + 906, ry + 48, 54, 84);
+    auto& ks = knob ("riffSwing", "SWING", rackZone, "Retrasa los pasos pares para que el riff ruede. 33 %: tresillo", rx + 960, ry + 48, 54, 84);
     riffGroup = { &grid, &riffOn, &riffRate, &riffMenu, &riffNew, &midiDrag, &kl, &kg, &ks, &riffVary, &midiIn, &partA, &partB, &partAB };
-    riffNew.onClick = [this] { proc.newRiff(); grid.repaint(); refresh(); }; riffMenu.onClick = [this] { showRiffMenu(); };
+    riffNew.onClick = [this] { const auto was = proc.riff.get (proc.riffPart); proc.newRiff(); grid.flashChanges (was); refresh(); }; riffMenu.onClick = [this] { showRiffMenu(); };
     midiDrag.onDrag = [this] { const auto f = proc.writeRiffMidi(); if (f.existsAsFile()) DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, &midiDrag, [safe = Component::SafePointer<ui::MidiDrag> (&midiDrag)] { if (safe != nullptr) safe->busy = false; }); };
 
     button (tabSample, "Capa de audio importado", { rx + 14, ry + 12, 128, 28 }); button (tabRiff, "Secuenciador de riffs", { rx + 146, ry + 12, 66, 28 });
-    for (auto* t : { &tabSample, &tabRiff })
-    {
-        t->setColour (TextButton::buttonColourId, Colour (0xff3a3530)); t->setColour (TextButton::textColourOffId, paper);
-        t->setColour (TextButton::buttonOnColourId, paper); t->setColour (TextButton::textColourOnId, ink);
-    }
+    for (auto* c : std::initializer_list<Component*> { &tabSample, &tabRiff, &smpLoad, &smpClear, &riffMenu, &riffNew, &riffVary, &midiDrag, &midiIn, &partA, &partB, &partAB, &riffRate }) c->getProperties().set ("rack", true);
     tabSample.onClick = [this] { showTab (0); }; tabRiff.onClick = [this] { showTab (1); };
     showTab (proc.uiTab);
 
     // Ruedas y teclado
     for (auto* w : { &bend, &mod }) { w->setSliderStyle (Slider::LinearVertical); w->setTextBoxStyle (Slider::NoTextBox, false, 0, 0); w->setWantsKeyboardFocus (false); }
-    bend.setRange (-1, 1); bend.spring = true; bend.setTooltip ("Pitch bend. Clic derecho: elegir recorrido"); bend.setColour (Slider::thumbColourId, orange); bend.setTitle ("Pitch bend");
-    mod.setRange (0, 1); mod.setTooltip (u8 ("Modulación: vibrato y más movimiento")); mod.setColour (Slider::thumbColourId, Colour (0xff4fc3c4)); mod.setTitle ("Mod wheel");
+    bend.setRange (-1, 1); bend.spring = true; bend.setTooltip ("Pitch bend. Clic derecho: elegir recorrido"); bend.setTitle ("Pitch bend");
+    mod.setRange (0, 1); mod.setTooltip (u8 ("Modulación: vibrato y más movimiento")); mod.setName ("mod"); mod.setTitle ("Mod wheel");
     bend.setBounds (20, 660, 34, 74); mod.setBounds (62, 660, 34, 74);
     bend.onValueChange = [this] { midi (proc, MidiMessage::pitchWheel (1, jlimit (0, 16383, 8192 + roundToInt (bend.getValue() * 8191)))); };
     mod.onValueChange = [this] { midi (proc, MidiMessage::controllerEvent (1, 1, roundToInt (mod.getValue() * 127))); };
@@ -475,10 +572,9 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
 
     keys.setAvailableRange (24, 96); keys.setOctaveForMiddleC (3); keys.setScrollButtonsVisible (false);
     keys.setBounds (106, 660, 934, 92); keys.setKeyWidth (934.0f / 43.0f);
-    keys.setColour (MidiKeyboardComponent::whiteNoteColourId, paper); keys.setColour (MidiKeyboardComponent::blackNoteColourId, ink);
-    keys.setColour (MidiKeyboardComponent::keyDownOverlayColourId, orange.withAlpha (0.75f)); keys.setColour (MidiKeyboardComponent::mouseOverKeyOverlayColourId, mustard.withAlpha (0.4f));
     keys.setColour (MidiKeyboardComponent::shadowColourId, Colours::transparentBlack);
 
+    applyTheme();
     refresh();
     setResizable (true, true);
     setResizeLimits (W * 6 / 10, H * 6 / 10, W * 2, H * 2);
@@ -488,16 +584,14 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
 }
 VacuumRiotEditor::~VacuumRiotEditor() { stopTimer(); setLookAndFeel (nullptr); }
 
-ui::Knob& VacuumRiotEditor::knob (const char* id, const char* t, Colour arc, Colour tc, const char* tip, int x, int y, int w, int h)
+ui::Knob& VacuumRiotEditor::knob (const char* id, const char* t, Zone z, const char* tip, int x, int y, int w, int h)
 {
-    auto* k = knobs.add (new Knob (proc.apvts, id, t, arc, tc, u8 (tip)));
-    k->slider.setPopupDisplayEnabled (true, false, this);
+    auto* k = knobs.add (new Knob (proc.apvts, id, t, z, u8 (tip)));
     k->setBounds (x, y, w, h); content.addAndMakeVisible (k);
     return *k;
 }
 void VacuumRiotEditor::button (TextButton& b, const char* tip, Rectangle<int> r)
 {
-    b.setColour (TextButton::buttonColourId, paper); b.setColour (TextButton::textColourOffId, ink);
     b.setTooltip (u8 (tip)); b.setBounds (r); content.addAndMakeVisible (b);
 }
 void VacuumRiotEditor::resized()
@@ -506,42 +600,71 @@ void VacuumRiotEditor::resized()
     content.setTransform (AffineTransform::scale ((float) getWidth() / W, (float) getHeight() / H));
 }
 
+void VacuumRiotEditor::applyTheme()
+{
+    themeSeen = themeIndex(); look.apply();
+    for (auto* c : { &rate, &dTime, &buzzRate, &buzzMode, &duckPat }) c->setColour (ComboBox::textColourId, T().buttonText);
+    riffRate.setColour (ComboBox::textColourId, T().rackButtonText);
+    backdrop.repaint(); repaint(); content.repaint();
+}
+void VacuumRiotEditor::showThemeMenu()
+{
+    PopupMenu m; m.setLookAndFeel (&look); m.addSectionHeader ("THEME");
+    for (int i = 0; i < (int) themes().size(); ++i) m.addItem (i + 1, u8 (themes()[(size_t) i].name), true, i == themeIndex());
+    m.showMenuAsync (PopupMenu::Options().withTargetComponent (themeButton), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        themeIndex() = r - 1; writeTheme (themeFile(), r - 1); safe->applyTheme();
+    });
+}
+/** Se dibuja una vez y se guarda como imagen: las sombras no cuestan nada mientras suena. */
 void VacuumRiotEditor::paintPanel (Graphics& g)
 {
-    g.setGradientFill (ColourGradient (body.brighter (0.12f), 0, 0, body.darker (0.06f), 0, H, false)); g.fillAll();
-    g.setColour (ink); g.setFont (logo (42)); g.drawText ("Vacuum Riot", 20, 14, 330, 54, Justification::centredLeft);
-    g.setFont (label (14)); g.setColour (ink.withAlpha (0.75f));
+    const auto& t = T();
+    g.setGradientFill (ColourGradient (t.bg1, 0, 0, t.bg2, 0, H, false)); g.fillAll();
+    g.setFont (logo (42)); g.setColour (shade (0.25f)); g.drawText ("Vacuum Riot", 20, 16, 330, 54, Justification::centredLeft);
+    g.setColour (t.text); g.drawText ("Vacuum Riot", 20, 14, 330, 54, Justification::centredLeft);
+    g.setFont (label (14)); g.setColour (t.text.withAlpha (0.85f));
     g.drawText ("v" VR_VERSION, 228, 24, 110, 16, Justification::centredLeft); g.drawText ("build " VR_BUILD, 228, 40, 110, 16, Justification::centredLeft);
 
     // Manguera: une los dos motores por detras del mando central
     Path hose; hose.startNewSubPath (330, 216); hose.cubicTo (430, 60, 630, 60, 730, 216);
-    g.setColour (ink); g.strokePath (hose, PathStrokeType (30));
+    g.setColour (shade (0.3f)); g.strokePath (hose, PathStrokeType (32), AffineTransform::translation (0, 5));
+    g.setColour (Colour (0xff171513)); g.strokePath (hose, PathStrokeType (30));
     Path rings; const float dash[] { 4, 5 }; PathStrokeType (24).createDashedStroke (rings, hose, dash, 2);
-    g.setColour (Colour (0xff5a544c)); g.fillPath (rings);
+    g.setColour (Colour (0xff6a635a)); g.fillPath (rings);
+    g.setColour (Colours::white.withAlpha (0.13f)); g.strokePath (hose, PathStrokeType (5), AffineTransform::translation (0, -5));
 
-    auto panel = [&] (Rectangle<int> r, Colour c, const char* t, Colour tc, bool big)
+    auto panel = [&] (Rectangle<int> ri, Colour a, Colour b, const char* name, Colour tc, bool big)
     {
-        g.setColour (ink.withAlpha (0.25f)); g.fillRoundedRectangle (r.toFloat().translated (0, 3), 12);
-        g.setColour (c); g.fillRoundedRectangle (r.toFloat(), 12);
+        const auto r = ri.toFloat(); Path p; p.addRoundedRectangle (r, 12);
+        DropShadow (shade (0.3f), 14, { 0, 7 }).drawForPath (g, p); DropShadow (shade (0.4f), 3, { 0, 2 }).drawForPath (g, p);
+        vertical (g, r, a, b); g.fillPath (p);
+        // Bisel: luz arriba, sombra abajo
+        g.setGradientFill (ColourGradient (Colours::white.withAlpha (t.light), 0, r.getY(), Colours::white.withAlpha (0.0f), 0, r.getY() + 14, false)); g.drawRoundedRectangle (r.reduced (1.2f), 11, 1.2f);
+        g.setGradientFill (ColourGradient (shade (0.0f), 0, r.getBottom() - 14, shade (0.3f), 0, r.getBottom(), false)); g.drawRoundedRectangle (r.reduced (1.2f), 11, 1.4f);
+        g.setColour (shade (0.35f)); g.drawRoundedRectangle (r, 12, 0.8f);
         g.setColour (tc);
-        if (big) { g.setFont (logo (28)); g.drawText (t, r.getX() + 16, r.getY() + 6, 200, 36, Justification::centredLeft); }
-        else     { g.setFont (label (19)); g.drawText (t, r.getX() + 14, r.getY() + 8, 200, 24, Justification::centredLeft); }
+        if (big) { g.setFont (logo (28)); g.drawText (name, ri.getX() + 16, ri.getY() + 6, 200, 36, Justification::centredLeft); }
+        else     { g.setFont (label (19)); g.drawText (name, ri.getX() + 14, ri.getY() + 8, 200, 24, Justification::centredLeft); }
     };
-    panel (rHoover, orange, "Hoover", paper, true);
-    panel (rScreech, petrol, "Screech", paper, true);
-    panel (rMotion, body.brighter (0.3f), "", ink, false);
-    panel (rEnv, body.brighter (0.3f), "ENVELOPE", ink, false);
-    panel (rFx, body.brighter (0.3f), "EFFECTS", ink, false);
-    panel (rOut, body.brighter (0.3f), "MIX", ink, false);
-    panel (rSmp, Colour (0xff3a3530), "", paper, false);
+    panel (rHoover, t.hoover1, t.hoover2, "Hoover", t.hooverText, true);
+    panel (rScreech, t.screech1, t.screech2, "Screech", t.screechText, true);
+    panel (rMotion, t.panel1, t.panel2, "", t.text, false);
+    panel (rEnv, t.panel1, t.panel2, "ENVELOPE", t.text, false);
+    panel (rFx, t.panel1, t.panel2, "EFFECTS", t.text, false);
+    panel (rOut, t.panel1, t.panel2, "MIX", t.text, false);
+    panel (rSmp, t.rack1, t.rack2, "", t.rackText, false);
 
-    g.setFont (label (16)); g.setColour (paper);
+    g.setFont (label (16)); g.setColour (t.hooverText);
     g.drawText ("PITCH SWEEP", rHoover.getRight() - 262, rHoover.getBottom() - 33, 84, 24, Justification::centredRight);
+    g.setColour (t.screechText);
     g.drawText ("MOVE RATE", rScreech.getX() + 14, rScreech.getBottom() - 33, 80, 24, Justification::centredRight);
     g.drawText ("SWEEP", rScreech.getRight() - 180, rScreech.getBottom() - 33, 52, 24, Justification::centredRight);
+    g.setColour (t.rackText);
     if (proc.uiTab == 0) g.drawText ("PITCH SWEEP", rSmp.getRight() - 290, rSmp.getY() + 16, 100, 24, Justification::centredRight);
     else                 g.drawText ("RATE", rSmp.getX() + 322, rSmp.getY() + 14, 44, 24, Justification::centredRight);
-    g.setColour (ink); g.setFont (label (13));
+    g.setColour (t.text); g.setFont (label (13));
     g.drawText ("BEND", 14, 736, 46, 16, Justification::centred); g.drawText ("MOD", 56, 736, 46, 16, Justification::centred);
 }
 
@@ -573,7 +696,8 @@ void VacuumRiotEditor::refresh()
 void VacuumRiotEditor::timerCallback()
 {
     scopeH.repaint(); scopeS.repaint();
-    if (grid.noteTicks > 0) --grid.noteTicks;
+    if (themeSeen != themeIndex()) applyTheme();     // cambiado desde otra ventana
+    grid.tick(); envView.tick(); for (auto* k : knobs) k->tick();
     if (proc.uiTab == 1) grid.repaint();
     const float dec = 0.86f;
     meter.l = jmax (meter.l * dec, proc.meterL.exchange (0)); meter.r = jmax (meter.r * dec, proc.meterR.exchange (0)); meter.repaint();
@@ -588,7 +712,7 @@ void VacuumRiotEditor::showTab (int t)
     for (auto* c : smpGroup) c->setVisible (t == 0);
     for (auto* c : riffGroup) c->setVisible (t == 1);
     tabSample.setToggleState (t == 0, dontSendNotification); tabRiff.setToggleState (t == 1, dontSendNotification);
-    content.repaint();
+    backdrop.repaint();
 }
 /** Una columna por estilo, aunque los nuevos se anadan al final de la lista (los proyectos guardan el indice). */
 template <typename List, typename AddItem>

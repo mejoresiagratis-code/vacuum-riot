@@ -11,7 +11,7 @@ Actualizado: 28-12-2026 · Versión publicada: **1.7.0 (build 28)** · Solo Wind
 | 1. Sintetizador: motores hoover y screech, efectos, generador | Hecha | 1.0 |
 | 2. Riffs: secuenciador, riffs de fábrica y propios | Hecha | 1.1 – 1.3 |
 | 3. Makina y hard techno: contenido, mezcla, BUZZ y notas fantasma | Hecha | 1.4 – 1.6 |
-| 4. Afinar con uso real | **En curso** | 1.6.x – 1.8 |
+| 4. Afinar con uso real | **En curso** | 1.6.x – 1.9 |
 | 5. Versión redonda: manual, demos y limpieza | Pendiente | 2.0 |
 
 ## Ahora: fase 4
@@ -22,6 +22,7 @@ Actualizado: 28-12-2026 · Versión publicada: **1.7.0 (build 28)** · Solo Wind
 - [x] Favoritos en los menús de presets y riffs (1.7.0, probados y publicados)
 - [x] DUCK con LENGTH y golpes 1/8, doble y triple (1.8.0, en pruebas)
 - [x] SWING, riffs de 32 pasos en dos partes (A+B) y VARY (1.8.0, en pruebas)
+- [x] Diseño con relieve y cuatro temas de color (1.9.0, en pruebas)
 - [x] MIDI IN: cualquier MIDI pasa a riff y se puede variar (1.8.0, en pruebas)
 
 Los presets no se borran ni se cambian de orden, porque los proyectos guardan su posición. Los que no convenzan se retocan.
