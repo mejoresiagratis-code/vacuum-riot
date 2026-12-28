@@ -171,6 +171,8 @@ private:
     void showPresetMenu();
     void showThemeMenu();
     void applyTheme();
+    void fitToScreen();
+    float largest = 0; int openedW = 0, shownTab = 0, screenTicks = 0;
     bool toggleFav (const juce::String& key);
     juce::String currentFavKey() const;
     void addFavRow (juce::PopupMenu&, int id, const juce::String& text, const juce::String& hint, bool ticked, const juce::String& key);

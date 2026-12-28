@@ -43,6 +43,8 @@ jobs:
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           [ -f "$ISCC" ] || choco install innosetup -y --no-progress
           A=build/VacuumRiot_artefacts/Release
+          W=$(powershell -Command "(Get-Item '$A/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3').VersionInfo.FileVersion" | tr -d '\r')
+          [ "$W" = "$V" ] || { echo "::error::Las propiedades del archivo dicen $W y la version es $V"; exit 1; }
           MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=$V" "/DBuild=${{ github.run_number }}" "/DDist=$(cygpath -w "$PWD/$A")" "/O$(cygpath -w "$PWD/release")" Installer/windows.iss
           MSYS_NO_PATHCONV=1 "release/VacuumRiot-$V-Windows-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           cmp "$A/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3" "/c/Program Files/Common Files/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3"

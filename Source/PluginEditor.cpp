@@ -577,12 +577,32 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     applyTheme();
     refresh();
     setResizable (true, true);
-    setResizeLimits (W * 6 / 10, H * 6 / 10, W * 2, H * 2);
     getConstrainer()->setFixedAspectRatio ((double) W / H);
-    setSize (W, H);
+    fitToScreen();
+    const float z = jmin (readSize (sizeFile()), largest);
+    setSize (roundToInt (W * z), roundToInt (H * z)); openedW = getWidth();
     startTimerHz (30);
 }
-VacuumRiotEditor::~VacuumRiotEditor() { stopTimer(); setLookAndFeel (nullptr); }
+VacuumRiotEditor::~VacuumRiotEditor()
+{
+    stopTimer(); setLookAndFeel (nullptr);
+    if (getWidth() != openedW) writeSize (sizeFile(), (float) getWidth() / W);
+}
+/** La ventana no puede crecer mas que su pantalla: la esquina para encogerla quedaria fuera. */
+void VacuumRiotEditor::fitToScreen()
+{
+    const auto& all = Desktop::getInstance().getDisplays(); const auto here = getScreenBounds();
+    const auto* d = isShowing() ? all.getDisplayForRect (here) : all.getPrimaryDisplay();
+    float now = 2.0f;
+    if (d != nullptr)
+    {
+        const float host = isShowing() && getWidth() > 0 ? (float) here.getWidth() / (float) getWidth() : 1.0f;      // escala que ponga el DAW
+        now = largestFor (d->userArea.toFloat().withZeroOrigin().transformedBy (AffineTransform::scale (1.0f / jmax (0.1f, host))).toNearestInt(), W, H);
+    }
+    if (std::abs (now - largest) < 0.01f) return;
+    largest = now;
+    setResizeLimits (W * 6 / 10, H * 6 / 10, roundToInt (W * now), roundToInt (H * now));
+}
 
 ui::Knob& VacuumRiotEditor::knob (const char* id, const char* t, Zone z, const char* tip, int x, int y, int w, int h)
 {
@@ -697,6 +717,8 @@ void VacuumRiotEditor::timerCallback()
 {
     scopeH.repaint(); scopeS.repaint();
     if (themeSeen != themeIndex()) applyTheme();     // cambiado desde otra ventana
+    if (shownTab != proc.uiTab) showTab (proc.uiTab);   // el DAW ha cargado un proyecto con la ventana abierta
+    if (++screenTicks % 15 == 0) fitToScreen();
     grid.tick(); envView.tick(); for (auto* k : knobs) k->tick();
     if (proc.uiTab == 1) grid.repaint();
     const float dec = 0.86f;
@@ -708,7 +730,7 @@ void VacuumRiotEditor::timerCallback()
 }
 void VacuumRiotEditor::showTab (int t)
 {
-    proc.uiTab = t;
+    proc.uiTab = shownTab = t;
     for (auto* c : smpGroup) c->setVisible (t == 0);
     for (auto* c : riffGroup) c->setVisible (t == 1);
     tabSample.setToggleState (t == 0, dontSendNotification); tabRiff.setToggleState (t == 1, dontSendNotification);
@@ -766,7 +788,7 @@ void VacuumRiotEditor::showRiffMenu()
     for (int k = 0; k < nUser; ++k) user (k);
     m.addItem (1001, "+ Save this riff...");
     if (! userRiffs.isEmpty()) m.addItem (1002, "Open riff folder");
-    m.addColumnBreak(); m.addSectionHeader ("OPTIONS");
+    m.addSectionHeader ("OPTIONS");
     m.addItem (1000, "Load sound + rate", true, proc.riffSound);
     m.showMenuAsync (PopupMenu::Options().withTargetComponent (riffMenu), [safe = Component::SafePointer<VacuumRiotEditor> (this)] (int res)
     {

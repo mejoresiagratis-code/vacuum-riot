@@ -59,4 +59,11 @@ inline int readTheme (const juce::File& f)
 }
 inline bool writeTheme (const juce::File& f, int i) { return f.getParentDirectory().createDirectory().wasOk() && f.replaceWithText (themes()[(size_t) i].id); }
 inline const Theme& T() { auto& i = themeIndex(); if (i < 0) i = readTheme (themeFile()); return themes()[(size_t) i]; }
+
+/** Tamano de la ventana elegido por el usuario; 1 es el normal. */
+inline juce::File sizeFile() { return themeFile().getSiblingFile ("size.txt"); }
+inline float readSize (const juce::File& f) { const float v = f.loadFileAsString().getFloatValue(); return v >= 0.6f && v <= 2.0f ? v : 1.0f; }
+inline bool writeSize (const juce::File& f, float v) { return f.getParentDirectory().createDirectory().wasOk() && f.replaceWithText (juce::String (v, 3)); }
+/** La escala mas grande que cabe en una pantalla, dejando sitio a la barra del DAW. */
+inline float largestFor (juce::Rectangle<int> screen, int w, int h) { return juce::jlimit (0.6f, 2.0f, juce::jmin ((float) screen.getWidth() / (float) w, (float) (screen.getHeight() - 60) / (float) h)); }
 } // namespace ui

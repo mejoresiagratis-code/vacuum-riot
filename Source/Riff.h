@@ -17,6 +17,7 @@ class RiffPlayer
 {
 public:
     std::array<std::atomic<int>, kSteps * kParts> steps;
+    static constexpr float fullGate = 0.985f;    // GATE al maximo: cada nota llega hasta la siguiente
     std::atomic<int> shown { -1 };               // paso que suena, para el editor
 
     RiffPlayer() { for (size_t i = 0; i < steps.size(); ++i) { Step s; s.on = i < kSteps; steps[i] = s.pack(); } }
@@ -41,7 +42,7 @@ public:
         if (nHeld != 1) return;
         if (! playing) { pos = 0; last = none; return; }
         // Con el transporte en marcha se respeta la rejilla: si se llega muy tarde se espera al paso siguiente.
-        long long s; double f; locate (s, f);
+        long long s; double f, since; locate (s, f, since);
         last = f < 0.5 ? none : s;
     }
     void keyOff (int n) noexcept { remove (n); }
@@ -55,7 +56,7 @@ public:
             if (note >= 0) { e.noteOff (note); note = -1; }
             last = none; sliding = false; shown = -1; pos += inc; return;
         }
-        long long s; double frac; locate (s, frac);
+        long long s; double frac, since; locate (s, frac, since);
         if (s != last)
         {
             last = s;
@@ -77,28 +78,30 @@ public:
             }
             else if (old >= 0) { e.noteOff (old); note = -1; }
         }
-        else if (note >= 0 && ! sliding && frac >= gate) { e.noteOff (note); note = -1; }
+        else if (note >= 0 && ! sliding && (gate >= fullGate ? frac : since) >= gate) { e.noteOff (note); note = -1; }
         pos += inc;
     }
 private:
-    /** Paso y fraccion ya con swing: los pasos pares se alargan y los impares entran tarde. */
-    void locate (long long& s, double& frac) const noexcept
+    /** Paso y fraccion ya con swing: los pasos pares se alargan y los impares entran tarde.
+        since: lo que ha pasado desde que entro, en pasos sin swing. El swing mueve las notas, no cambia lo que duran. */
+    void locate (long long& s, double& frac, double& since) const noexcept
     {
         const double p = pos + eps, pair = std::floor (p * 0.5), x = p - 2 * pair, cut = 1.0 + swing;
         const bool odd = x >= cut;
-        s = 2 * (long long) pair + (odd ? 1 : 0); frac = odd ? (x - cut) / (2 - cut) : x / cut;
+        s = 2 * (long long) pair + (odd ? 1 : 0); since = odd ? x - cut : x; frac = since / (odd ? 2 - cut : cut);
     }
     void remove (int n) noexcept { int w = 0; for (int i = 0; i < nHeld; ++i) if (held[i] != n) { held[w] = held[i]; vel[w++] = vel[i]; } nHeld = w; }
     static constexpr long long none = -(1LL << 60); static constexpr double eps = 1.0e-5;
     int held[33] {}, nHeld = 0, note = -1; float vel[33] {}; double pos = 0, inc = 0, swing = 0; long long last = none; bool sliding = false, playing = false;
 };
 
-/** preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
-struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; };
+/** notesB: segunda parte; vacia, la frase tiene una sola. swing: 0.33 es tresillo.
+    preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
+struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; const char* notesB = ""; float swing = 0; };
 /** Notacion: semitono, "." silencio, "!" acento, "?" nota fantasma, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 60>& factoryRiffs()
+inline const std::array<NamedRiff, 84>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 60> r { {
+    static const std::array<NamedRiff, 84> r { {
         { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
         { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
         { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
@@ -158,7 +161,31 @@ inline const std::array<NamedRiff, 60>& factoryRiffs()
         { "HARD TECHNO", "Freno a Contra", 16, ". . 0!~ 0 . . 0!~ 0 . . 0!~ 0 . 12? 0! 1", "Screech Frenado", 3, 0.85f, 53, 155 },
         { "HARD TECHNO", "Galopa Industrial", 16, "0!~ 0 0? 0 0!~ 0 0? 1 0!~ 0 0? 0 6!~ 6 3? 1", "Pito Industrial", 3, 0.75f, 53, 155 },
         { "HARD TECHNO", "Tres por Cuatro", 16, "0! 0? 12 0! 0? 12 0! 0? 1 0! 0? 12 0! 0? 3 1", "Zumbido", 3, 0.6f, 41, 152 },
-        { "HARD TECHNO", "Sirena Motor", 16, "0!~ 0~ 0~ 0 . . 1!~ 1~ 1~ 1 . . 6!~ 6~ 3~ 1", "Alarma Motor", 1, 0.9f, 53, 148 } } };
+        { "HARD TECHNO", "Sirena Motor", 16, "0!~ 0~ 0~ 0 . . 1!~ 1~ 1~ 1 . . 6!~ 6~ 3~ 1", "Alarma Motor", 1, 0.9f, 53, 148 },
+        { "MAKINA A+B", "Galopa Doble", 16, "0! 0 0~ 0 0! 0 0~ 0 3! 3 3~ 3 3!~ 3~ 3 5", "Pito Granulado", 3, 0.8f, 60, 170, "-2! -2 -2~ -2 -2! -2 -2~ -2 5!~ 5 3 3 2!~ 2 -2 2" },
+        { "MAKINA A+B", "Anacrusa Larga", 16, "0!~ 0 3 . 7!~ 7 5 3 8!~ 8 7 5 3 . 2 3", "Lead con Vibrato", 1, 0.9f, 53, 168, "5!~ 5 3 . 2!~ 2 3 5 7!~ 7~ 7 . . -5 -2 2" },
+        { "MAKINA A+B", "Tras el Tiempo", 16, ". . 12! 10 8~ 8 7 . . . 10! 8 7~ 7 5 .", "Lead Amanecer", 1, 0.92f, 53, 165, ". . 8! 7 5~ 5 3 . 2! . 3 5 2~ 2 -5 ." },
+        { "MAKINA A+B", "Pregunta y Respuesta", 16, "0! . 0 3 . 7 . 8~ 7 . 5 . 3! . 5 .", "Costa Dorada", 3, 0.75f, 53, 168, "0! . 0 3 . 7 . 10~ 8 . 7 . 2! . 0 ." },
+        { "MAKINA A+B", "Contra Jugada", 16, ". . 0!~ 0 . . 0!~ 0 . . 0! 0 0 . 0!~ 0", "Contra Distorsionada", 3, 0.75f, 41, 170, ". . -4!~ -4 . . -4!~ -4 . . -2! -2 -2 . 3! 2" },
+        { "MAKINA A+B", "Pedal que Baja", 16, "0 . 12! . 0 . 12! 10 0 . 8! . 0 . 7! 8", "Muro Moderno", 3, 0.8f, 53, 170, "-4 . 8! . -4 . 8! 7 -2 . 5! . -2 . 3! 2" },
+        { "MAKINA A+B", "Tres Tres Dos Largo", 16, "0! 7 12 0! 7 12 0! 7 -4! 3 8 -4! 3 8 -4! 3", "Pluck de Arpegio", 1, 0.9f, 60, 168, "-5! 3 7 -5! 3 7 -5! 3 -2! 5 10 -2! 5 10 -2! 2" },
+        { "MAKINA A+B", "Piano Partido", 16, "0! . 12 . 0 12 . 0! . 12 . 0! . 12 7 .", "Stab de Piano", 3, 0.8f, 53, 170, "-4! . 8 . -4 8 . -4! . 8 . -2! . 10 5 ." },
+        { "MAKINA A+B", "Saltillo Alterno", 16, "0!~ 0~ 0 7 0!~ 0~ 0 7 3!~ 3~ 3 7 3!~ 3~ 3 5", "Pito Motor", 3, 0.8f, 60, 168, "-4!~ -4~ -4 3 -4!~ -4~ -4 3 -2!~ -2~ -2 5 -2! -2 2 5" },
+        { "MAKINA A+B", "Octavas en Marcha", 16, "0! . 12 0 . 12 0! . 12 . 0! 12 0 . 12 .", "Buzz Old School", 3, 0.7f, 53, 165, "-4! . 8 -4 . 8 -4! . 8 . -2! 10 -2 . 10 12" },
+        { "MAKINA A+B", "Redoble Final", 16, "0! . . . 0! . . . 3! . . . 2! . . .", "Relincho", 3, 0.7f, 41, 168, "0! . 0 . 3! . 3 . 5! 5 5 5 7! 7 10 12" },
+        { "MAKINA A+B", "Hasta la Octava", 16, "0! . 3 5 7~ 7 . 5 3! . 5 7 8~ 8 . 7", "Supersierra", 1, 0.9f, 53, 168, "5! . 7 8 10~ 10 . 8 7! 8 10 11 12~ 12~ 12 ." },
+        { "HARD TECHNO A+B", "Trote Doble", 16, ". 0? 0! 0 . 0? 0! 0 . 0? 0! 0 . 0? 0! 3", "Rodante Sucio", 3, 0.7f, 41, 150, ". 0? 0! 0 . 0? 0! 0 . 0? 1! 0 . 0 -2! 0?", 0.12f },
+        { "HARD TECHNO A+B", "Voces Cortadas", 16, "0!~ 0 . . . 0!~ 0~ 0 . . 0!~ 0 . . 1!~ 1", "Grito Industrial", 3, 0.85f, 53, 152, "0!~ 0 . . . 0!~ 0~ 0 . 6!~ 6 . 3! . 1! ." },
+        { "HARD TECHNO A+B", "Golpe Triple", 16, "0! . 0 0 . . 0! 0 0! . . 0 . 0 0! .", "Pneumatic Stab", 3, 0.5f, 41, 152, "0! . 0 0 . . 0! 0 1! . . 1 . 0 12! 0" },
+        { "HARD TECHNO A+B", "Freno Largo", 16, ". . 0!~ 0~ 0~ 0 . . . . 0!~ 0~ 0 . 0 .", "Screech Frenado", 3, 0.85f, 53, 155, ". . 1!~ 1~ 1~ 1 . . 6!~ 5~ 3~ 1 0 . 0! ." },
+        { "HARD TECHNO A+B", "Motor Frigio", 16, ". 0? 0! 0? . 0? 0! 0? . 0? 0! 0? . 0? 1! 0?", "Motor Subterraneo", 3, 0.65f, 41, 150, ". 0? 0! 0? . 0? 0! 12? . 0? 3! 1? . 0? 1! -2", 0.2f },
+        { "HARD TECHNO A+B", "Tres Contra Cuatro", 16, "0! . 0? 0! . 0? 0! . 0? 1! . 0? 0! . 0? 0!", "Stab Cemento", 3, 0.6f, 41, 155, ". 0? 0! . 0? 1! . 0? 0! . 0? 3! . 0? 1! 0" },
+        { "HARD TECHNO A+B", "Sirena Lenta", 16, "0!~ 0~ 0~ 0~ 1~ 1~ 1~ 1 0!~ 0~ 0~ 0~ 3~ 3~ 1 .", "Siren District", 1, 0.95f, 41, 150, "6!~ 6~ 6~ 6~ 5~ 5~ 5~ 5 3!~ 3~ 1~ 1~ 0~ 0 . ." },
+        { "HARD TECHNO A+B", "Acido Rodante", 16, "0! 0 12~ 0 . 0 3!~ 0 1 . 0! 0 . 12~ 10 0", "Acid Riot", 3, 0.6f, 41, 150, "0! 0 12~ 0 . 0 3!~ 0 6 . 5! 3 . 1~ 0 -2", 0.15f },
+        { "HARD TECHNO A+B", "Taladro Doble", 16, "0! 0 0 0 . . 0! 0 0! 0 0 0 . . 1! 1", "Taladro", 3, 0.55f, 41, 152, "0! 0 0 0 . . 0! 0 3! 3 1 1 0! 0 12 12" },
+        { "HARD TECHNO A+B", "Puerta Abierta", 16, "0! . 0? 0 . 0 0! . 0? 0 . 0 0! . 1 .", "Puerta Oxidada", 3, 0.6f, 41, 150, "0! . 0? 0 . 0 0! . 0? 0 6! . 5! . 1 0" },
+        { "HARD TECHNO A+B", "Galope Largo", 16, "0! . 0 0 0! . 0 0 0! . 0 0 1! . 0 0", "150 Pressure", 3, 0.55f, 41, 152, "0! . 0 0 0! . 0 0 3! . 3 1 0! 0? 12 0?", 0.1f },
+        { "HARD TECHNO A+B", "Grito y Silencio", 16, "0!~ 0~ 12 . . . . . . . 0! . 0 . . .", "Concrete Scream", 3, 0.8f, 41, 150, "0!~ 0~ 12 . . . . . . . 1! . 0 . 6!~ 1" } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

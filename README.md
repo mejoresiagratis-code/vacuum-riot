@@ -52,7 +52,7 @@ Voces y distorsión trabajan a 2× (hasta 96 kHz) con saturación ADAA.
 
 ## Temas
 
-El botón del círculo, junto a la estrella, cambia los colores: Taller (claro), Noche, Acero (el de serie) y Ácido. Se recuerda para todos los proyectos (`%APPDATA%\Vacuum Riot\theme.txt`). Al mover un mando, su nombre muestra el valor.
+El botón del círculo, junto a la estrella, cambia los colores: Taller (claro), Noche, Acero (el de serie) y Ácido. Se recuerda para todos los proyectos (`%APPDATA%\Vacuum Riot\theme.txt`). Al mover un mando, su nombre muestra el valor. La ventana se agranda desde la esquina y recuerda su tamaño.
 
 ## Favoritos
 
@@ -68,14 +68,14 @@ Pulsa la estrella de un preset o un riff en su menú, o la que hay junto al nomb
 En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 32 pasos (dos partes de 16) transportada a esa nota, sincronizada con el DAW.
 
 - Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa; un segundo clic lo convierte en GHOST, una nota fantasma muy floja. SLIDE liga con el siguiente.
-- RIFFS ofrece 60 frases de fábrica (rave, makina y hard techno). Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
+- RIFFS ofrece 84 frases de fábrica (rave, makina y hard techno). Las columnas A+B traen 24 de dos partes, algunas con swing. Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
 - *Save this riff...*, en el menú RIFFS, guarda tu frase con su sonido, el tempo y la última tecla tocada (y el audio importado, si lo hay) en `Documentos/Vacuum Riot Riffs`. Aparece en la columna USER; para borrarla o renombrarla, usa *Open riff folder*.
 - NEW RIFF inventa otra frase sin tocar el sonido.
 - VARY hace una variación de la frase que ves, sea de fábrica, tuya o de un MIDI: cambia unos pocos pasos, sobre todo hacia el final, con notas que ya estaban en ella, y los ilumina un momento. UNDO la deshace.
 - A y B eligen qué parte ves y editas; A+B toca una detrás de otra. Si B está vacía, nace como variación de A.
 - MIDI IN convierte un archivo MIDI en riff (o suéltalo encima del plugin): toma la pista con más notas, hasta 32 pasos, y busca sola el RATE y el SWING. Es monofónico: de cada acorde queda la nota más aguda, y lo que se aleje más de una octava se acerca por octavas.
 - SWING retrasa los pasos pares: 33 % equivale a tresillo.
-- DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí, con las dos partes y el swing.
+- DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí, con las dos partes y el swing. En FL Studio, suéltalo en el botón del canal (sustituye sus notas) o en el piano roll; la Playlist no lo acepta.
 
 ## Generador
 

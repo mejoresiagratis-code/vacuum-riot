@@ -177,7 +177,7 @@ int main (int argc, char** argv)
         ob.reset(); { MemoryOutputStream os (ob, false); t.writeToStream (os); }
         Rig nw; nw.p.setStateInformation (ob.getData(), (int) ob.getSize());
         check (std::abs (nw.p.apvts.getRawParameterValue ("sFm")->load() - 0.77f) < 1e-4f && nw.p.apvts.getRawParameterValue ("riffOn")->load() < 0.5f && nw.p.riff.steps[0] > 0, "estado de la 1.0 compatible");
-        for (auto& nr : vr::factoryRiffs()) { const auto rr = vr::parseRiff (nr.notes); bool any = false; for (int i = 0; i < nr.length; ++i) any = any || rr[(size_t) i].on; for (auto& x : rr) any = any && std::abs (x.semi) <= 12; if (! any) check (false, String ("riff ") + nr.name); }
+        for (auto& nr : vr::factoryRiffs()) { for (auto* line : { nr.notes, nr.notesB }) { if (*line == 0) continue; const auto rr = vr::parseRiff (line); bool any = false; for (int i = 0; i < nr.length; ++i) any = any || rr[(size_t) i].on; for (auto& x : rr) any = any && std::abs (x.semi) <= 12; if (! any || StringArray::fromTokens (line, " ", "").size() != nr.length) check (false, String ("riff ") + nr.name); } }
         // Cada riff trae su preset, RATE y GATE, y suena a un nivel parecido
         float lo = 0, hi = -100; bool good = true;
         for (int i = 0; i < (int) vr::factoryRiffs().size(); ++i)
@@ -185,8 +185,8 @@ int main (int argc, char** argv)
             const auto& f = vr::factoryRiffs()[(size_t) i];
             Rig d; Head hd; hd.play = false; hd.bpm = f.bpm; d.p.setPlayHead (&hd); d.p.loadRiff (i);
             auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
-            const bool set = d.p.getPresetName() == f.preset && d.p.getPresetIndex() >= 0 && roundToInt (val ("riffRate")) == f.rate && std::abs (val ("riffGate") - f.gate) < 0.01f && val ("riffOn") > 0.5f;
-            auto o2 = d.run (240.0 / f.bpm, { { 0, on (f.root) } }); d.p.setPlayHead (nullptr);
+            const bool set = d.p.getPresetName() == f.preset && d.p.getPresetIndex() >= 0 && roundToInt (val ("riffRate")) == f.rate && std::abs (val ("riffGate") - f.gate) < 0.01f && val ("riffOn") > 0.5f && (val ("riffAB") > 0.5f) == (*f.notesB != 0) && d.p.riff.empty (1) == (*f.notesB == 0) && std::abs (val ("riffSwing") - f.swing) < 0.01f;
+            auto o2 = d.run ((*f.notesB != 0 ? 480.0 : 240.0) / f.bpm, { { 0, on (f.root) } }); d.p.setPlayHead (nullptr);
             const float v = loudest (o2, 48000); lo = jmin (lo, v); hi = jmax (hi, v);
             if (! set || ! finite (o2) || v < -26.0f || o2.getMagnitude (0, o2.getNumSamples()) > 1.0f) { good = false; std::cout << "      riff " << f.name << " " << v << " dB" << std::endl; }
         }
@@ -242,6 +242,18 @@ int main (int argc, char** argv)
             check (lv2 (0) > 0.02f && lv2 (4) < 1e-3f && lv2 (6) > 0.02f && lv2 (2) < 1e-3f && lv2 (8) > 0.02f, "A+B: toca A, luego B y vuelve");
             Rig w; prep (w); w.p.riff.set (vr::parseRiff ("0 0")); w.set ("riffLen", 2); w.set ("riffSwing", 0.5f); w.set ("riffGate", 0.3f); auto o3 = w.run (0.5, { { 0, on (57) } });
             check (rms (o3, 0.13, 0.18, 48000) < 1e-3f && rms (o3, 0.1905, 0.205, 48000) > 0.02f && rms (o3, 0.255, 0.29, 48000) > 0.02f, "SWING: el paso par entra medio paso tarde y el pulso no se mueve");
+            // El swing mueve la nota, no la alarga: 0.4 de paso son 50 ms en los pares y en los impares
+            w.set ("riffGate", 0.4f); auto o4 = w.run (0.5, { { 0, on (57) } });
+            check (rms (o4, 0.02, 0.045, 48000) > 0.02f && rms (o4, 0.065, 0.12, 48000) < 2e-3f && rms (o4, 0.2, 0.232, 48000) > 0.02f, "SWING: las notas duran lo mismo en pasos pares e impares");
+            { auto s16 = [&] (double sw) { Rig x; x.p.loadRiff (0); x.set ("riffSwing", (float) sw); x.set ("riffGate", 0.6f); const auto mf = x.p.writeRiffMidi(); Rig y; y.p.importMidi (mf); return val (y, "riffGate"); };
+              check (std::abs (s16 (0.33) - 0.6f) < 0.02f && std::abs (s16 (0) - 0.6f) < 0.02f, "MIDI: la duracion de las notas sobrevive al swing"); }
+            {
+                Rig x; x.set ("riffOn", 1); x.p.uiTab = 1; MemoryBlock m; x.p.getStateInformation (m); Rig y; y.p.setStateInformation (m.getData(), (int) m.getSize()); const bool kept1 = y.p.uiTab == 1;
+                auto old = ValueTree::readFromData (m.getData(), m.getSize()); old.removeProperty ("tab", nullptr); MemoryBlock om; { MemoryOutputStream os (om, false); old.writeToStream (os); } Rig z; z.p.setStateInformation (om.getData(), (int) om.getSize());
+                check (kept1 && z.p.uiTab == 1, "el proyecto recuerda la pestana; uno antiguo con el riff encendido abre en RIFF");
+                const auto sf = File::createTempFile (".txt"); check (approximatelyEqual (ui::readSize (sf), 1.0f) && ui::writeSize (sf, 1.25f) && approximatelyEqual (ui::readSize (sf), 1.25f), "tamano de ventana: se recuerda"); sf.deleteFile();
+                check (ui::largestFor ({ 1920, 1040 }, 1060, 764) * 764 <= 980.5f && approximatelyEqual (ui::largestFor ({ 640, 400 }, 1060, 764), 0.6f), "tamano de ventana: cabe en la pantalla");
+            }
             // VARY sobre todos los riffs de fabrica
             bool first = true, tones = true, range = true, silentOk = true; int same = 0, runs = 0, most = 0;
             for (int i = 0; i < (int) vr::factoryRiffs().size(); ++i) for (int k = 0; k < (quick ? 5 : 60); ++k)
@@ -269,6 +281,7 @@ int main (int argc, char** argv)
             expect ("tresillos", { { 0, .3, 41, 100 }, { 1. / 3, .3, 44, 100 }, { 2. / 3, .3, 46, 100 }, { 1, .3, 41, 100 } }, 2, 6, false, "0 3 5 0 . .");
             { std::vector<N> two; for (int j = 0; j < 32; ++j) two.push_back ({ j * .25, .2, 41 + (j >= 16 ? 3 : 0) + (j % 4 == 2 ? 5 : 0), 100 }); expect ("dos compases en A y B", two, 3, 16, true, "0 0 5 0 0 0 5 0 0 0 5 0 0 0 5 0", "3 3 8 3 3 3 8 3 3 3 8 3 3 3 8 3"); }
             expect ("con swing", { { 0, .2, 41, 100 }, { .3, .1, 44, 100 }, { .5, .2, 41, 100 }, { .8, .1, 46, 100 } }, 3, 4, false, "0 3 0 5");
+            { std::vector<N> one; for (int j = 0; j < 11; ++j) one.push_back ({ j * .5, .2, 41, 100 }); one.push_back ({ 5.25, .2, 44, 100 }); expect ("una sola semicorchea entre corcheas no se pierde", one, 3, 12, true, "0 . 0 . 0 . 0 . 0 . 0 .", "0 . 0 . 0 . 0 . 0 3 . ."); }
             expect ("acordes: manda la aguda; empieza en el compas 3", { { 8, .2, 41, 100 }, { 8, .2, 48, 100 }, { 8.25, .2, 43, 100 }, { 8.75, .2, 48, 100 } }, 3, 4, false, "0 -5 . 0");
             tmp.replaceWithText ("basura"); Rig bad; const auto was = text (bad, 0, 16); check (bad.p.importMidi (tmp).isNotEmpty() && bad.p.importMidi (File()).isNotEmpty() && text (bad, 0, 16) == was && ! bad.p.canUndo(), "MIDI: archivo malo avisa y no toca nada");
             // Ida y vuelta con lo que saca DRAG MIDI
@@ -309,7 +322,7 @@ int main (int argc, char** argv)
             {
                 const auto& f = vr::factoryRiffs()[(size_t) i];
                 Rig d; Head hd; hd.play = false; hd.bpm = f.bpm; d.p.setPlayHead (&hd); d.p.loadRiff (i);
-                const double bar = 240.0 / f.bpm; auto o2 = d.run (bar * 2, { { 0, on (f.root) }, { bar * 1.95, off (f.root) } });
+                const double bar = (*f.notesB != 0 && f.rate == 3 ? 480.0 : 240.0) / f.bpm; auto o2 = d.run (bar * 2, { { 0, on (f.root) }, { bar * 1.95, off (f.root) } });
                 wav (dir.getChildFile ("riff-" + String (i).paddedLeft ('0', 2) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
             }
         }

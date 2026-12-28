@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(VacuumRiot VERSION 1.9.0 LANGUAGES C CXX)
+project(VacuumRiot VERSION 1.10.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
@@ -34,6 +34,14 @@ juce_add_plugin(VacuumRiot
   VST3_CATEGORIES Instrument Synth
   AU_MAIN_TYPE kAudioUnitType_MusicDevice
   COPY_PLUGIN_AFTER_BUILD FALSE)
+
+# JUCE no rehace este archivo al cambiar de version: con la cache, Windows mostraba una antigua en las propiedades
+if(WIN32)
+  file(GLOB_RECURSE VR_OLD_RC "${CMAKE_BINARY_DIR}/VacuumRiot_artefacts/*_resources.rc")
+  if(VR_OLD_RC)
+    file(REMOVE ${VR_OLD_RC})
+  endif()
+endif()
 
 juce_add_binary_data(VRFonts SOURCES Resources/Shrikhand-Regular.ttf Resources/BarlowCondensed-SemiBold.ttf)
 set_target_properties(VRFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)

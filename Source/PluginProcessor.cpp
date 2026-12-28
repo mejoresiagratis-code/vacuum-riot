@@ -337,7 +337,7 @@ void VacuumRiotProcessor::loadRiff (int i)
     if (! isPositiveAndBelow (i, (int) vr::factoryRiffs().size())) return;
     pushHistory();
     const auto& f = vr::factoryRiffs()[(size_t) i];
-    riff.set (vr::parseRiff (f.notes)); riff.set (vr::RiffPlayer::silence(), 1); setParam ("riffLen", (float) f.length); setParam ("riffAB", 0); riffPart = 0; markDirty();
+    riff.set (vr::parseRiff (f.notes)); riff.set (vr::parseRiff (f.notesB), 1); setParam ("riffLen", (float) f.length); setParam ("riffAB", *f.notesB != 0 ? 1.0f : 0.0f); setParam ("riffSwing", f.swing); riffPart = 0; markDirty();
     if (! riffSound) return;
     const auto& all = vr::factoryPresets();
     for (int k = 0; k < (int) all.size(); ++k) if (String (all[(size_t) k].name) == f.preset) applyFactory (k, true);
@@ -394,7 +394,7 @@ vr::Riff VacuumRiotProcessor::variation (const vr::Riff& from, int length)
         else if (dice < 0.45f) s.semi = pool[rng.nextInt (pool.size())];
         else if (dice < 0.60f) s.semi = s.semi > 0 ? s.semi - 12 : s.semi + 12;
         else if (dice < 0.85f) { const bool a = s.accent; s.accent = ! a && ! s.ghost; s.ghost = a && i % 4 != 0; }
-        else if (i % 4 != 0 && count (out) > jmax (2, notes - 2)) { s.on = false; s.slide = false; }
+        else if (i % 4 != 0 && count (out) > jmax (2, notes - 2)) { const int semi = s.semi; s = {}; s.on = false; s.semi = semi; }
         if (s.pack() == before || s.pack() == from[(size_t) i].pack()) continue;
         if (out[(size_t) i].pack() == from[(size_t) i].pack()) ++done;
         out[(size_t) i] = s;
@@ -419,7 +419,7 @@ String VacuumRiotProcessor::importMidi (const File& f)
 {
     MidiFile mf; FileInputStream in (f);
     if (! in.openedOk() || ! mf.readFrom (in) || mf.getTimeFormat() <= 0) return "Ese archivo no es un MIDI que se pueda leer.";
-    struct Note { double on, off; int n; float v; };
+    struct Note { double on, off; int n; float v; double end = 0; };      // end: final sin enderezar el swing
     std::vector<Note> notes; const double tpq = mf.getTimeFormat();
     // La pista con mas notas, sin contar la bateria (canal 10).
     for (int t = 0; t < mf.getNumTracks(); ++t)
@@ -435,7 +435,7 @@ String VacuumRiotProcessor::importMidi (const File& f)
     if (notes.empty()) return "Ese MIDI no tiene notas.";
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.on < b.on; });
     const double bar = 4 * std::floor ((notes.front().on + 0.06) / 4);
-    for (auto& x : notes) { x.on = jmax (0.0, x.on - bar); x.off -= bar; }
+    for (auto& x : notes) { x.on = jmax (0.0, x.on - bar); x.off -= bar; x.end = x.off; }
 
     // La rejilla mas sencilla en la que caben casi todas las notas del trozo que se va a usar.
     static constexpr int grids[] { 2, 4, 3, 6, 8 }, rateOf[] { 0, 0, 1, 2, 3, 0, 4, 0, 5 };
@@ -457,9 +457,11 @@ String VacuumRiotProcessor::importMidi (const File& f)
         for (auto& x : notes) { x.on = unswing (x.on); x.off = unswing (x.off); }
         break;
     }
-    int per = 8;
-    for (int g : grids)
+    // Primero, una en la que quepan todas; si no la hay, se perdona una nota de cada diez.
+    int per = 0;
+    for (int slack : { 0, 1 }) for (int g : grids)
     {
+        if (per != 0 || (slack == 0 && g == 8)) continue;
         int total = 0, bad = 0;
         std::vector<int> used;
         for (auto& x : notes) if (x.on < 32.0 / g)
@@ -469,8 +471,9 @@ String VacuumRiotProcessor::importMidi (const File& f)
             if (! used.empty() && used.back() == st && x.on - notes[(size_t) total - 2].on > 0.045) ++bad;
             used.push_back (st);
         }
-        if (total > 0 && bad * 10 <= total) { per = g; break; }
+        if (total > 0 && bad * 10 <= total * slack) per = g;
     }
+    if (per == 0) per = 8;
     const int maxPart = per == 3 || per == 6 ? 12 : 16;
     // Una nota por paso: en los acordes manda la mas aguda.
     std::vector<int> pick ((size_t) (2 * maxPart), -1); bool cut = false; double end = 0;
@@ -514,7 +517,7 @@ String VacuumRiotProcessor::importMidi (const File& f)
         }
         // Se pisa con la siguiente: ligadura.
         if (st + hold == next && next < all && x.off * per > next + 0.05) at (next - 1).slide = true;
-        else gates.add ((float) jlimit (0.1, 1.0, length - (hold - 1)));
+        else { const int z = st + hold - 1; gates.add ((float) jlimit (0.1, 1.0, x.end * per - z - (z % 2 ? swing : 0.0f))); }
     }
     pushHistory();
     riff.set (parts[0]); riff.set (parts[1], 1); riffPart = 0;
@@ -541,7 +544,7 @@ File VacuumRiotProcessor::writeRiffMidi() const
         // Una ligadura a la misma nota la mantiene, igual que en el motor: sale una sola nota larga.
         int e = i; while (e + 1 < len && s[(size_t) e].slide && s[(size_t) e + 1].on && s[(size_t) e + 1].semi == a.semi) ++e;
         const bool tie = s[(size_t) e].slide && e + 1 < len && s[(size_t) e + 1].on;
-        const double off = at (e) + (at (e + 1) - at (e)) * (tie ? 1.1 : jmin (gate, 0.98));      // ligada a otra nota: se solapan un poco
+        const double off = at (e) + (tie ? 1.1 : gate >= vr::RiffPlayer::fullGate ? 0.98 : jmin (0.98, gate * t / (at (e + 1) - at (e)))) * (at (e + 1) - at (e));      // ligada a otra nota: se solapan un poco
         q.addEvent (MidiMessage::noteOn (1, n, (uint8) (a.accent ? 120 : a.ghost ? 36 : 84)), at (i)); q.addEvent (MidiMessage::noteOff (1, n), off);
         i = e;
     }
@@ -639,7 +642,8 @@ ValueTree VacuumRiotProcessor::stateTree() const
 void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
 {
     MemoryOutputStream os (dest, false);
-    stateTree().writeToStream (os);
+    auto t = stateTree(); t.setProperty ("tab", uiTab.load(), nullptr);
+    t.writeToStream (os);
 }
 /** Tras pushHistory(): si lo que entra trae otra muestra, UNDO debe devolver la actual. */
 void VacuumRiotProcessor::keepAudioForUndo (const ValueTree& incoming)
@@ -690,7 +694,9 @@ void VacuumRiotProcessor::setStateInformation (const void* d, int size)
 {
     if (size <= 0) return;
     const auto t = ValueTree::readFromData (d, (size_t) size);
-    if (restoreTree (t)) riffSound = (bool) t.getProperty ("riffSound", true);
+    if (! restoreTree (t)) return;
+    riffSound = (bool) t.getProperty ("riffSound", true);
+    uiTab = jlimit (0, 1, (int) t.getProperty ("tab", r.riffOn->load() > 0.5f ? 1 : 0));
 }
 bool VacuumRiotProcessor::savePreset (const File& f)
 {
