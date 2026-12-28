@@ -60,10 +60,14 @@ public:
     bool loadRiffFile (const juce::File&);           // respeta riffSound y LOCK, igual que los de fabrica
     static juce::String riffHint (const juce::File&);  // "168 bpm  F2", o "" si no se sabe
     void newRiff();
+    void varyRiff (int part);                        // variacion de la parte que se ve: mismas notas y pulso, algunos pasos distintos
+    void setTwoParts (bool);                         // A+B. Si B esta vacia, nace como variacion de A
+    juce::String importMidi (const juce::File&);     // "" si va bien; si no, el motivo. Hasta 32 pasos
+    juce::String riffNote;                           // aviso breve para la rejilla
     void editStep (int index, vr::Step);
     void beginRiffEdit() { pushHistory(); }
     juce::File writeRiffMidi() const;                // archivo temporal para arrastrar al DAW
-    std::atomic<int> lastKey { 36 }, uiTab { 0 };
+    std::atomic<int> lastKey { 36 }, uiTab { 0 }, riffPart { 0 };
 
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboard;
@@ -78,12 +82,14 @@ public:
     std::atomic<int> activeVoices { 0 };
 
 private:
-    struct Snapshot { std::vector<float> values; vr::Riff riff; juce::ValueTree audio; };   // audio: solo si la accion cambia la muestra
+    struct Snapshot { std::vector<float> values; vr::Riff riff, riffB; juce::ValueTree audio; };   // audio: solo si la accion cambia la muestra
     void keepAudioForUndo (const juce::ValueTree& incoming);
     juce::ValueTree stateTree() const;
     void readPatch (vr::Patch&) const;
     float audition() const;                          // nivel del sonido actual, en dB
     void randomise();
+    vr::Riff variation (const vr::Riff&, int length);
+    static vr::Riff partFrom (const juce::ValueTree&, const char* property);
     void handleMidi (const juce::MidiMessage&);
     Snapshot snapshot() const;
     void restore (const Snapshot&);
@@ -98,7 +104,7 @@ private:
     vr::Engine engine;
     vr::MixStage mixStage; int heldKeys = 0;
     struct Raw { std::atomic<float> *blend, *sweep, *glide, *voices, *hDetune, *hPulse, *hSub, *hChorus, *hPitch, *hMode, *sFm, *sTone, *sReso, *sDrive, *sMove, *sRate, *sPitch, *sMode,
-                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend, *riffOn, *riffRate, *riffLen, *riffGate, *lowCut, *duck, *buzz, *buzzRate, *buzzMode; } r {};
+                 *attack, *decay, *sustain, *release, *dist, *delay, *dTime, *reverb, *output, *smpOn, *smpVol, *smpA, *smpD, *smpS, *smpR, *smpDrive, *smpSweep, *smpMode, *smpTime, *bend, *riffOn, *riffRate, *riffLen, *riffGate, *lowCut, *duck, *buzz, *buzzRate, *buzzMode, *duckRel, *duckPat, *riffAB, *riffSwing; } r {};
     juce::Reverb reverb;
     juce::SmoothedValue<float> reverbMix;
     juce::AudioBuffer<float> wet;

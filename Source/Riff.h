@@ -5,7 +5,7 @@
 
 namespace vr
 {
-constexpr int kSteps = 16;
+constexpr int kSteps = 16, kParts = 2;      // pasos por parte; partes A y B
 
 struct Step { bool on = true, accent = false, slide = false, ghost = false; int semi = 0;
     int pack() const noexcept { return (on ? 1 : 0) | (accent ? 2 : 0) | (slide ? 4 : 0) | ((semi + 12) << 3) | (ghost ? 256 : 0); }
@@ -16,17 +16,20 @@ using Riff = std::array<Step, kSteps>;
 class RiffPlayer
 {
 public:
-    std::array<std::atomic<int>, kSteps> steps;
+    std::array<std::atomic<int>, kSteps * kParts> steps;
     std::atomic<int> shown { -1 };               // paso que suena, para el editor
 
-    RiffPlayer() { for (auto& s : steps) s = Step{}.pack(); }
-    void set (const Riff& r) noexcept { for (size_t i = 0; i < r.size(); ++i) steps[i] = r[i].pack(); }
-    Riff get() const noexcept { Riff r; for (size_t i = 0; i < r.size(); ++i) r[i] = Step::unpack (steps[i].load()); return r; }
+    RiffPlayer() { for (size_t i = 0; i < steps.size(); ++i) { Step s; s.on = i < kSteps; steps[i] = s.pack(); } }
+    void set (const Riff& r, int part = 0) noexcept { for (size_t i = 0; i < r.size(); ++i) steps[i + (size_t) (part * kSteps)] = r[i].pack(); }
+    Riff get (int part = 0) const noexcept { Riff r; for (size_t i = 0; i < r.size(); ++i) r[i] = Step::unpack (steps[i + (size_t) (part * kSteps)].load()); return r; }
+    static Riff silence() noexcept { Riff r; for (auto& s : r) s.on = false; return r; }
+    bool empty (int part) const noexcept { for (auto& s : get (part)) if (s.on) return false; return true; }
 
     void clear() noexcept { nHeld = 0; note = -1; last = none; sliding = false; shown = -1; }
     /** Al principio de cada bloque. ppq < 0: transporte parado. */
-    void sync (double ppq, double stepsPerBeat, double beatsPerSample) noexcept
+    void sync (double ppq, double stepsPerBeat, double beatsPerSample, float swingAmount = 0) noexcept
     {
+        swing = swingAmount;
         inc = stepsPerBeat * beatsPerSample;
         playing = ppq >= 0;
         if (playing) pos = ppq * stepsPerBeat;
@@ -38,26 +41,25 @@ public:
         if (nHeld != 1) return;
         if (! playing) { pos = 0; last = none; return; }
         // Con el transporte en marcha se respeta la rejilla: si se llega muy tarde se espera al paso siguiente.
-        const double f = pos + eps - std::floor (pos + eps);
-        last = f < 0.5 ? none : (long long) std::floor (pos + eps);
+        long long s; double f; locate (s, f);
+        last = f < 0.5 ? none : s;
     }
     void keyOff (int n) noexcept { remove (n); }
 
     /** Una muestra. slideNow indica al motor si la nota entra ligada. */
     template <typename EngineT>
-    void tick (EngineT& e, int length, float gate, bool& slideNow) noexcept
+    void tick (EngineT& e, int length, float gate, bool& slideNow, bool both = false) noexcept
     {
         if (nHeld == 0)
         {
             if (note >= 0) { e.noteOff (note); note = -1; }
             last = none; sliding = false; shown = -1; pos += inc; return;
         }
-        const long long s = (long long) std::floor (pos + eps);
-        const double frac = pos + eps - (double) s;
+        long long s; double frac; locate (s, frac);
         if (s != last)
         {
             last = s;
-            const int i = (int) (((s % length) + length) % length);
+            const int total = both ? 2 * length : length, k = (int) (((s % total) + total) % total), i = k < length ? k : kSteps + k - length;
             const auto st = Step::unpack (steps[(size_t) i].load (std::memory_order_relaxed));
             shown = i;
             const int old = note; const bool tie = sliding && old >= 0;
@@ -79,9 +81,16 @@ public:
         pos += inc;
     }
 private:
+    /** Paso y fraccion ya con swing: los pasos pares se alargan y los impares entran tarde. */
+    void locate (long long& s, double& frac) const noexcept
+    {
+        const double p = pos + eps, pair = std::floor (p * 0.5), x = p - 2 * pair, cut = 1.0 + swing;
+        const bool odd = x >= cut;
+        s = 2 * (long long) pair + (odd ? 1 : 0); frac = odd ? (x - cut) / (2 - cut) : x / cut;
+    }
     void remove (int n) noexcept { int w = 0; for (int i = 0; i < nHeld; ++i) if (held[i] != n) { held[w] = held[i]; vel[w++] = vel[i]; } nHeld = w; }
     static constexpr long long none = -(1LL << 60); static constexpr double eps = 1.0e-5;
-    int held[33] {}, nHeld = 0, note = -1; float vel[33] {}; double pos = 0, inc = 0; long long last = none; bool sliding = false, playing = false;
+    int held[33] {}, nHeld = 0, note = -1; float vel[33] {}; double pos = 0, inc = 0, swing = 0; long long last = none; bool sliding = false, playing = false;
 };
 
 /** preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */

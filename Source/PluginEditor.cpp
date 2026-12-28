@@ -218,7 +218,8 @@ void Wave::paint (Graphics& g)
 
 void StepGrid::paint (Graphics& g)
 {
-    const auto r = p.riff.get(); const int len = roundToInt (p.apvts.getRawParameterValue ("riffLen")->load()), now = p.riff.shown.load();
+    const int part = p.riffPart, len = roundToInt (p.apvts.getRawParameterValue ("riffLen")->load()), shown = p.riff.shown.load(), now = shown >= 0 && shown / vr::kSteps == part ? shown % vr::kSteps : -1;
+    const auto r = p.riff.get (part);
     const float w = (float) getWidth() / vr::kSteps, ph = (float) (getHeight() - 2 * rowH);
     g.setColour (glass); g.fillRoundedRectangle (getLocalBounds().toFloat(), 6);
     for (int i = 0; i < vr::kSteps; ++i)
@@ -245,11 +246,16 @@ void StepGrid::paint (Graphics& g)
         };
         cell (ph, s.accent || s.ghost, s.ghost ? paper.withAlpha (0.6f) : orange.brighter (0.15f), s.ghost ? "GHOST" : "ACC"); cell (ph + rowH, s.slide, Colour (0xff4fc3c4), "SLIDE");
     }
+    if (noteTicks > 0)
+    {
+        const auto b = Rectangle<int> (0, 0, getWidth(), (int) ph).reduced (8, 12).toFloat();
+        g.setColour (mustard); g.fillRoundedRectangle (b, 4); g.setColour (ink); g.setFont (label (17)); g.drawText (note, b, Justification::centred);
+    }
 }
 void StepGrid::mouseDown (const MouseEvent& e)
 {
     p.beginRiffEdit();
-    cur = stepAt (e.x); dragged = false; start = vr::Step::unpack (p.riff.steps[(size_t) cur].load());
+    cur = p.riffPart * vr::kSteps + stepAt (e.x); dragged = false; noteTicks = 0; start = vr::Step::unpack (p.riff.steps[(size_t) cur].load());
     const int ph = getHeight() - 2 * rowH;
     if (e.y < ph) return;
     auto s = start;
@@ -346,9 +352,10 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     knob ("dist", "DISTORTION", orange, ink, "Distorsión global con antialiasing", x, y, 74, 86);
     knob ("delay", "DELAY", orange, ink, "Delay ping-pong sincronizado al tempo", x + 74, y, 64, 86);
     knob ("reverb", "REVERB", orange, ink, "Cantidad de reverb", x + 206, y, 66, 86);
-    knob ("output", "OUTPUT", orange, ink, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 138, y, 70, 86);
-    knob ("lowCut", "LOW CUT", petrol, ink, "Quita graves para dejar sitio al bombo. Leads y screeches: unos 150 Hz", rOut.getX() + 6, y, 66, 86);
-    knob ("duck", "DUCK", petrol, ink, "Baja el volumen en cada negra, como un sidechain con el bombo. Al 65 % baja unos 9 dB", rOut.getX() + 72, y, 66, 86);
+    knob ("output", "OUTPUT", orange, ink, "Nivel de salida, con techo suave para no saturar", rOut.getX() + 160, y, 52, 86);
+    knob ("lowCut", "LOW CUT", petrol, ink, "Quita graves para dejar sitio al bombo. Leads y screeches: unos 150 Hz", rOut.getX() + 4, y, 52, 86);
+    knob ("duck", "DUCK", petrol, ink, "Baja el volumen en cada negra, como un sidechain con el bombo. Al 65 % baja unos 9 dB", rOut.getX() + 56, y, 52, 86);
+    knob ("duckRel", "LENGTH", petrol, ink, "Cuánto tarda DUCK en volver. Corto: golpe seco. Largo: bombeo", rOut.getX() + 108, y, 52, 86);
     // SAMPLE
     y = rSmp.getY() + 62; x = rSmp.getX() + 408;
     const char* sm[][3] { { "smpVol", "VOLUME", "Nivel del audio importado" }, { "smpA", "ATTACK", "Ataque del audio importado" }, { "smpD", "DECAY", "Caída del audio importado" },
@@ -356,7 +363,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
                           { "smpSweep", "SWEEP", "Recorrido del barrido de tono, en semitonos" }, { "smpTime", "TIME", "Duración del barrido de tono" } };
     for (int i = 0; i < 8; ++i) knob (sm[i][0], sm[i][1], mustard, pc, sm[i][2], x + i * 75, y, 74, 80);
 
-    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &buzzRate, &buzzMode, &bend, &mod, &keys }) content.addAndMakeVisible (c);
+    for (auto* c : std::initializer_list<Component*> { &scopeH, &scopeS, &meter, &wave, &hMode, &sMode, &voices, &smpMode, &smpOn, &rate, &dTime, &buzzRate, &buzzMode, &duckPat, &bend, &mod, &keys }) content.addAndMakeVisible (c);
     scopeH.setBounds (rHoover.getX() + 14, rHoover.getY() + 46, rHoover.getWidth() - 28, 86);
     scopeS.setBounds (rScreech.getX() + 14, rScreech.getY() + 46, rScreech.getWidth() - 28, 86);
     hMode.setBounds (rHoover.getRight() - 172, rHoover.getBottom() - 33, 162, 24);
@@ -373,6 +380,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     combo (rate, "sRate", "Ritmo del movimiento: libre o sincronizado al tempo", { rScreech.getX() + 100, rScreech.getBottom() - 33, 76, 24 }, rateAtt);
     combo (buzzRate, "buzzRate", "Velocidad de BUZZ, al tempo del proyecto", { rMotion.getX() + 14, rMotion.getY() + 204, 88, 24 }, buzzRateAtt);
     combo (buzzMode, "buzzMode", "STEADY: fijo. SWELL: aparece al mantener la nota. BRAKE: frena", { rMotion.getX() + 106, rMotion.getY() + 204, 94, 24 }, buzzModeAtt);
+    combo (duckPat, "duckPat", "Golpes de DUCK: cada negra, cada corchea, o doble y triple en semicorcheas", { rOut.getX() + 108, rOut.getY() + 8, 100, 24 }, duckPatAtt);
     combo (dTime, "dTime", "Tiempo del delay", { rFx.getX() + 148, rFx.getY() + 60, 64, 24 }, dTimeAtt);
 
     // Cabecera
@@ -416,12 +424,23 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
     grid.setBounds (rx + 14, ry + 46, 832, 92); grid.setTooltip (u8 ("Arrastra en vertical para cambiar el tono, haz clic para activar o silenciar. ACC acentúa; otro clic lo convierte en GHOST, una nota fantasma muy floja. SLIDE liga con el paso siguiente")); content.addAndMakeVisible (grid);
     riffOn.setBounds (rx + 228, ry + 14, 84, 24); content.addAndMakeVisible (riffOn);
     combo (riffRate, "riffRate", "Valor de cada paso", { rx + 372, ry + 14, 76, 24 }, riffRateAtt); content.addAndMakeVisible (riffRate);
-    button (riffMenu, "Riffs de fábrica, con su sonido y velocidad. Los bloques con LOCK no cambian", { rx + 462, ry + 12, 84, 28 });
-    button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 552, ry + 12, 110, 28 }); riffNew.setColour (TextButton::buttonColourId, mustard);
-    content.addAndMakeVisible (midiDrag); button (midiDrag, "Arrastra este botón a una pista MIDI de tu DAW. Usa la última tecla tocada como nota base", { rx + 668, ry + 12, 110, 28 });
-    auto& kl = knob ("riffLen", "LENGTH", mustard, pc, "Número de pasos", rx + 860, ry + 48, 74, 84);
-    auto& kg = knob ("riffGate", "GATE", mustard, pc, "Duración de cada nota", rx + 938, ry + 48, 74, 84);
-    riffGroup = { &grid, &riffOn, &riffRate, &riffMenu, &riffNew, &midiDrag, &kl, &kg };
+    button (riffMenu, "Riffs de fábrica, con su sonido y velocidad. Los bloques con LOCK no cambian", { rx + 458, ry + 12, 66, 28 });
+    button (riffNew, "Inventa un riff nuevo. No cambia el sonido", { rx + 530, ry + 12, 84, 28 }); riffNew.setColour (TextButton::buttonColourId, mustard);
+    content.addAndMakeVisible (midiDrag); button (midiDrag, "Arrastra este botón a una pista MIDI de tu DAW. Usa la última tecla tocada como nota base", { rx + 688, ry + 12, 88, 28 });
+    button (riffVary, "Variación de la frase que ves, sea de fábrica, tuya o de un MIDI. Conserva el primer paso y el tono", { rx + 620, ry + 12, 62, 28 }); riffVary.setColour (TextButton::buttonColourId, mustard);
+    button (midiIn, "Convierte un archivo MIDI en riff, hasta 32 pasos. También puedes soltarlo encima del plugin", { rx + 782, ry + 12, 82, 28 });
+    button (partA, "Ver y editar la parte A", { rx + 880, ry + 12, 30, 28 }); button (partB, "Ver y editar la parte B. Si está vacía, nace como variación de A", { rx + 914, ry + 12, 30, 28 });
+    button (partAB, "Toca A y después B: el doble de pasos", { rx + 948, ry + 12, 58, 28 });
+    for (auto* t : { &partA, &partB, &partAB }) { t->setColour (TextButton::buttonOnColourId, mustard); t->setColour (TextButton::textColourOnId, ink); }
+    partA.onClick = [this] { proc.riffPart = 0; refresh(); grid.repaint(); };
+    partB.onClick = [this] { if (proc.apvts.getRawParameterValue ("riffAB")->load() < 0.5f) proc.setTwoParts (true); proc.riffPart = 1; refresh(); grid.repaint(); };
+    partAB.onClick = [this] { proc.setTwoParts (proc.apvts.getRawParameterValue ("riffAB")->load() < 0.5f); refresh(); grid.repaint(); };
+    riffVary.onClick = [this] { proc.varyRiff (proc.riffPart); grid.repaint(); refresh(); };
+    midiIn.onClick = [this] { midiDialog(); };
+    auto& kl = knob ("riffLen", "LENGTH", mustard, pc, "Número de pasos de cada parte", rx + 852, ry + 48, 54, 84);
+    auto& kg = knob ("riffGate", "GATE", mustard, pc, "Duración de cada nota", rx + 906, ry + 48, 54, 84);
+    auto& ks = knob ("riffSwing", "SWING", mustard, pc, "Retrasa los pasos pares para que el riff ruede. 33 %: tresillo", rx + 960, ry + 48, 54, 84);
+    riffGroup = { &grid, &riffOn, &riffRate, &riffMenu, &riffNew, &midiDrag, &kl, &kg, &ks, &riffVary, &midiIn, &partA, &partB, &partAB };
     riffNew.onClick = [this] { proc.newRiff(); grid.repaint(); refresh(); }; riffMenu.onClick = [this] { showRiffMenu(); };
     midiDrag.onDrag = [this] { const auto f = proc.writeRiffMidi(); if (f.existsAsFile()) DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, &midiDrag, [safe = Component::SafePointer<ui::MidiDrag> (&midiDrag)] { if (safe != nullptr) safe->busy = false; }); };
 
@@ -547,10 +566,14 @@ void VacuumRiotEditor::refresh()
         wave.repaint();
     }
     smpClear.setEnabled (s.isNotEmpty());
+    const bool both = proc.apvts.getRawParameterValue ("riffAB")->load() > 0.5f;
+    if (! both) proc.riffPart = 0;
+    partA.setToggleState (proc.riffPart == 0, dontSendNotification); partB.setToggleState (proc.riffPart == 1, dontSendNotification); partAB.setToggleState (both, dontSendNotification);
 }
 void VacuumRiotEditor::timerCallback()
 {
     scopeH.repaint(); scopeS.repaint();
+    if (grid.noteTicks > 0) --grid.noteTicks;
     if (proc.uiTab == 1) grid.repaint();
     const float dec = 0.86f;
     meter.l = jmax (meter.l * dec, proc.meterL.exchange (0)); meter.r = jmax (meter.r * dec, proc.meterR.exchange (0)); meter.repaint();
@@ -691,6 +714,18 @@ void VacuumRiotEditor::saveRiffDialog()
         if (! proc.saveRiff (f.withFileExtension ("vriff"))) AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", "No se pudo guardar el riff en esa carpeta.");
     });
 }
+void VacuumRiotEditor::midiDialog()
+{
+    chooser = std::make_unique<FileChooser> ("Importar MIDI", File::getSpecialLocation (File::userDocumentsDirectory), "*.mid;*.midi");
+    chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& c) { if (c.getResult() != File()) loadMidiFile (c.getResult()); });
+}
+void VacuumRiotEditor::loadMidiFile (const File& f)
+{
+    const auto err = proc.importMidi (f);
+    if (err.isNotEmpty()) { AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Vacuum Riot", err); return; }
+    showTab (1); grid.note = proc.riffNote; grid.noteTicks = 180; refresh(); grid.repaint();
+}
+static bool isMidi (const String& path) { return File (path).hasFileExtension ("mid;midi"); }
 void VacuumRiotEditor::sampleDialog()
 {
     chooser = std::make_unique<FileChooser> ("Importar audio", File::getSpecialLocation (File::userMusicDirectory), proc.formats.getWildcardForAllFormats());
@@ -703,5 +738,5 @@ void VacuumRiotEditor::loadSampleFile (const File& f)
     if (err.isEmpty()) { messageTicks = 0; wave.text.clear(); refresh(); return; }
     wave.text = err; wave.error = true; wave.data.clear(); messageTicks = 120; wave.repaint();
 }
-bool VacuumRiotEditor::isInterestedInFileDrag (const StringArray& f) { return f.size() == 1 && proc.formats.findFormatForFileExtension (File (f[0]).getFileExtension()) != nullptr; }
-void VacuumRiotEditor::filesDropped (const StringArray& f, int, int) { loadSampleFile (File (f[0])); }
+bool VacuumRiotEditor::isInterestedInFileDrag (const StringArray& f) { return f.size() == 1 && ! midiDrag.busy && (isMidi (f[0]) || proc.formats.findFormatForFileExtension (File (f[0]).getFileExtension()) != nullptr); }
+void VacuumRiotEditor::filesDropped (const StringArray& f, int, int) { wave.over = false; if (isMidi (f[0])) loadMidiFile (File (f[0])); else loadSampleFile (File (f[0])); }

@@ -6,7 +6,7 @@ namespace vr
 enum Section { secHoover, secScreech, secMotion, secEnv, secFx, secSample, secRiff, secNone, numLockable = 5 };
 enum Unit { uPercent, uSeconds, uDb, uSemis, uSteps, uCount, uHz };
 /** Ajustes de mezcla del usuario: ni los presets ni los riffs de fabrica los cambian. */
-inline bool isMixParam (const juce::String& id) { return id == "output" || id == "bend" || id == "lowCut" || id == "duck"; }
+inline bool isMixParam (const juce::String& id) { return id == "output" || id == "bend" || id == "lowCut" || id.startsWith ("duck"); }
 
 struct ParamDef
 {
@@ -68,9 +68,13 @@ inline const std::vector<ParamDef>& paramDefs()
         { "riffRate","Riff Rate",        secRiff,    uCount, 0, 5, 3, 0, 0, 5, { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" } },
         { "riffLen", "Riff Length",      secRiff,    uSteps, 1, 16, 16, 0, 1, 16 },
         { "riffGate","Riff Gate",        secRiff,    uPercent, 0.05f, 1, 0.6f, 0, 0.1f, 1 },
+        { "riffAB",  "Riff A+B",         secRiff,    uCount, 0, 1, 0, 0, 0, 1, { "OFF", "ON" } },
+        { "riffSwing","Riff Swing",      secRiff,    uPercent, 0, 0.75f, 0, 0, 0, 0.5f },
         { "bend",    "Bend Range",       secNone,    uSemis, 1, 24, 12, 0, 1, 24 },
         { "lowCut",  "Low Cut",          secNone,    uHz, 20, 600, 20, 120, 20, 600 },
         { "duck",    "Duck",             secNone,    uPercent, 0, 1, 0, 0, 0, 1 },
+        { "duckRel", "Duck Length",      secNone,    uPercent, 0.1f, 1, 0.5f, 0, 0.1f, 1 },
+        { "duckPat", "Duck Pattern",     secNone,    uCount, 0, 3, 0, 0, 0, 3, { "DUCK 1/4", "DUCK 1/8", "DUCK x2", "DUCK x3" } },
     };
     return d;
 }

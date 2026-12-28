@@ -1,6 +1,6 @@
 # Roadmap de Vacuum Riot
 
-Actualizado: 28-12-2026 · Versión publicada: **1.6.0 (build 26)** · Solo Windows, VST3 e instalador.
+Actualizado: 28-12-2026 · Versión publicada: **1.7.0 (build 28)** · Solo Windows, VST3 e instalador.
 
 ## Dónde estamos
 
@@ -11,7 +11,7 @@ Actualizado: 28-12-2026 · Versión publicada: **1.6.0 (build 26)** · Solo Wind
 | 1. Sintetizador: motores hoover y screech, efectos, generador | Hecha | 1.0 |
 | 2. Riffs: secuenciador, riffs de fábrica y propios | Hecha | 1.1 – 1.3 |
 | 3. Makina y hard techno: contenido, mezcla, BUZZ y notas fantasma | Hecha | 1.4 – 1.6 |
-| 4. Afinar con uso real | **En curso** | 1.6.x – 1.7 |
+| 4. Afinar con uso real | **En curso** | 1.6.x – 1.8 |
 | 5. Versión redonda: manual, demos y limpieza | Pendiente | 2.0 |
 
 ## Ahora: fase 4
@@ -19,19 +19,20 @@ Actualizado: 28-12-2026 · Versión publicada: **1.6.0 (build 26)** · Solo Wind
 - [x] 1.6.0 probada y publicada
 - [ ] Marcar favoritos y repasar los 60 riffs y 80 presets: cuáles se quedan, cuáles se retocan
 - [x] DUCK, BUZZ y notas fantasma probados en FL Studio
-- [x] Favoritos en los menús de presets y riffs (1.7.0, en pruebas)
+- [x] Favoritos en los menús de presets y riffs (1.7.0, probados y publicados)
+- [x] DUCK con LENGTH y golpes 1/8, doble y triple (1.8.0, en pruebas)
+- [x] SWING, riffs de 32 pasos en dos partes (A+B) y VARY (1.8.0, en pruebas)
+- [x] MIDI IN: cualquier MIDI pasa a riff y se puede variar (1.8.0, en pruebas)
 
 Los presets no se borran ni se cambian de orden, porque los proyectos guardan su posición. Los que no convenzan se retocan.
 
 ## Siguiente (propuesta, por decidir)
 
-1. **DUCK con forma ajustable**: tiempo de recuperación y golpe doble o triple
-2. **Swing** en los riffs, para que el bajo ruede más
-3. **Riffs de 32 pasos**: ahora una frase en 1/16 dura un solo compás
+1. **Otra tanda de riffs**, ya con 32 pasos y swing, guiada por los favoritos y los vídeos que faltan del encargo: 5 de Alice Efe (patrones) y 12 de makina
+2. **Retocar presets** que no convenzan
 
 ## Más adelante
 
-- Otra tanda de riffs con los vídeos que faltan del encargo: 5 de Alice Efe (patrones) y 12 de makina
 - Segunda capa de screech, o delay y reverb que se aparten de la nota
 - Fase 5: manual corto en español, audios de demostración y 2.0
 

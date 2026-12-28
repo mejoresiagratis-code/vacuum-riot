@@ -243,16 +243,25 @@ public:
     void prepare (double sampleRate) noexcept { sr = sampleRate; k = 1.0f - (float) std::exp (-1.0 / (0.005 * sr)); kDuck = 1.0f - (float) std::exp (-1.0 / (0.0015 * sr)); reset(); snap = true; }
     void reset() noexcept { for (auto& c : z) c[0] = c[1] = 0; gain = 1; beat = 0; }
     /** Por bloque. ppq < 0: transporte parado, el pulso corre solo desde la primera tecla. */
-    void set (float cutHz, float duckAmount, double ppq, double beatsPerSample) noexcept
+    void set (float cutHz, float duckAmount, double ppq, double beatsPerSample, float release = 0.5f, int pattern = 0) noexcept
     {
+        rel = release; pat = pattern;
         cutOn = cutHz >= 20.5f ? 1.0f : 0.0f;
         gT = (float) std::tan (3.14159265358979 * std::min ((double) cutHz, 0.45 * sr) / sr); amt = duckAmount;
         inc = beatsPerSample; playing = ppq >= 0; if (playing) beat = ppq - std::floor (ppq);
         if (snap) { g = gT; mix = cutOn; snap = false; }
     }
     void firstKey() noexcept { if (! playing) beat = 0; }
-    /** 1 = del todo agachado. Suelta antes de la corchea, para que el contratiempo salga entero. */
-    static float shape (double b) noexcept { return b < 0.06 ? 1.0f : b >= 0.5 ? 0.0f : 0.5f + 0.5f * (float) std::cos (3.14159265358979 * (b - 0.06) / 0.44); }
+    /** 1 = del todo agachado. Cada golpe tiene su hueco hasta el siguiente; release es la parte del hueco que tarda en volver.
+        Con 0.5 suelta antes de la corchea, para que el contratiempo salga entero. Patrones: 1/4, 1/8, doble y triple (semicorcheas). */
+    static float shape (double b, float release, int pattern) noexcept
+    {
+        double w = 1;
+        if (pattern == 1) { w = 0.5; if (b >= 0.5) b -= 0.5; }
+        else if (pattern >= 2) { const int last = pattern - 1, hit = std::min (last, (int) (b * 4)); b -= 0.25 * hit; w = hit == last ? 1 - 0.25 * last : 0.25; }
+        const double x = b / w, end = std::max (0.07, (double) release);
+        return x < 0.06 ? 1.0f : x >= end ? 0.0f : 0.5f + 0.5f * (float) std::cos (3.14159265358979 * (x - 0.06) / (end - 0.06));
+    }
     void process (float& l, float& r) noexcept
     {
         if (cutOn > 0 || mix > 0)
@@ -267,12 +276,12 @@ public:
                 *x[c] += mix * (hp - *x[c]);
             }
         }
-        const float target = amt > 0 ? 1.0f - amt * shape (beat) : 1.0f;
+        const float target = amt > 0 ? 1.0f - amt * shape (beat, rel, pat) : 1.0f;
         if (std::abs (gain - target) > 0) { gain += kDuck * (target - gain); if (std::abs (gain - target) < 1.0e-6f) gain = target; }
         l *= gain; r *= gain;
         beat += inc; if (beat >= 1) beat -= std::floor (beat);
     }
 private:
-    double sr = 48000, beat = 0, inc = 0; float k = 0, kDuck = 0, g = 0, gT = 0, mix = 0, cutOn = 0, amt = 0, gain = 1, z[2][2] {}; bool playing = false, snap = true;
+    double sr = 48000, beat = 0, inc = 0; float k = 0, kDuck = 0, g = 0, gT = 0, mix = 0, cutOn = 0, amt = 0, rel = 0.5f, gain = 1, z[2][2] {}; int pat = 0; bool playing = false, snap = true;
 };
 } // namespace vr

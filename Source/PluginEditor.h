@@ -79,6 +79,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     static constexpr int rowH = 17;
+    juce::String note; int noteTicks = 0;           // aviso breve encima de los pasos
 private:
     int stepAt (int x) const { return juce::jlimit (0, vr::kSteps - 1, x * vr::kSteps / juce::jmax (1, getWidth())); }
     VacuumRiotProcessor& p; int cur = -1; bool dragged = false; vr::Step start;
@@ -149,6 +150,8 @@ private:
     void saveDialog();
     void loadDialog();
     void sampleDialog();
+    void midiDialog();
+    void loadMidiFile (const juce::File&);
     void loadSampleFile (const juce::File&);
     ui::Knob& knob (const char* id, const char* text, juce::Colour arc, juce::Colour textCol, const char* tip, int x, int y, int w, int h);
     void button (juce::TextButton&, const char* tip, juce::Rectangle<int>);
@@ -163,10 +166,11 @@ private:
     ui::Segments hMode, sMode, voices, smpMode, smpOn, riffOn;
     ui::StepGrid grid;
     ui::MidiDrag midiDrag;
-    juce::ComboBox rate, dTime, riffRate, buzzRate, buzzMode;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt, buzzRateAtt, buzzModeAtt;
+    juce::ComboBox rate, dTime, riffRate, buzzRate, buzzMode, duckPat;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rateAtt, dTimeAtt, riffRateAtt, buzzRateAtt, buzzModeAtt, duckPatAtt;
     juce::TextButton prev { "<" }, next { ">" }, preset, save { "SAVE" }, load { "LOAD" }, undo { "UNDO" }, mutate { "MUTATE" }, chaos { "NEW RIOT" },
-                     smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" };
+                     smpLoad { "LOAD AUDIO" }, smpClear { "CLEAR" }, tabSample { "IMPORTED AUDIO" }, tabRiff { "RIFF" }, riffNew { "NEW RIFF" }, riffMenu { "RIFFS" },
+                     riffVary { "VARY" }, midiIn { "MIDI IN" }, partA { "A" }, partB { "B" }, partAB { "A+B" };
     std::vector<juce::Component*> smpGroup, riffGroup; juce::Array<juce::File> userFiles, userRiffs;
     Favourites favs; ui::StarButton star; juce::String starKey, starName;
     void saveRiffDialog();
