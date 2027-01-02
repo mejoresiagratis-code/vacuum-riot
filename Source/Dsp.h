@@ -247,7 +247,7 @@ public:
     {
         rel = release; pat = pattern;
         cutOn = cutHz >= 20.5f ? 1.0f : 0.0f;
-        gT = (float) std::tan (3.14159265358979 * std::min ((double) cutHz, 0.45 * sr) / sr); amt = duckAmount;
+        gT = (float) std::tan (3.14159265358979 * std::min ((double) cutHz, 0.45 * sr) / sr); amt = std::min (duckAmount, 0.99f); // tope en -40 dB: con cero absoluto, el DAW puede creer que ya no hay cola y cortar al exportar
         inc = beatsPerSample; playing = ppq >= 0; if (playing) beat = ppq - std::floor (ppq);
         if (snap) { g = gT; mix = cutOn; snap = false; }
     }

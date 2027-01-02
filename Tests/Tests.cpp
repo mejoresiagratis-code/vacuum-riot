@@ -210,6 +210,7 @@ int main (int argc, char** argv)
             const auto dry = play (0, true, 0, 250), wet = play (0.65f, true, 0, 250), other = play (0.65f, true, 0, 480), s0 = play (0, false, 0.13, 250), s1 = play (0.65f, false, 0.13, 250);
             check (std::abs (ratio (wet, dry, 0.408, 0.42) + 9.1f) < 0.5f && std::abs (ratio (wet, dry, 0.61, 0.79)) < 0.05f && std::abs (ratio (wet, dry, 0.808, 0.82) + 9.1f) < 0.5f, "DUCK: -9 dB en la negra y entero en el contratiempo (" + String (ratio (wet, dry, 0.408, 0.42), 1) + " dB)");
             check (std::abs (ratio (other, wet, 0.4, 0.44)) < 0.3f, "DUCK: igual con otro tamano de bloque");
+            { const auto full = play (1.0f, true, 0, 250); const float q = ratio (full, dry, 0.411, 0.42); bool zero = false; for (int i = 19728; i < 20160; i += 96) zero = zero || full.getMagnitude (i, 96) < 1.0f / 32768; check (q < -37 && q > -42 && ! zero, "DUCK al maximo: " + String (q, 1) + " dB, sin silencio digital"); }
             check (std::abs (ratio (s1, s0, 0.138, 0.15) + 9.1f) < 0.5f && std::abs (ratio (s1, s0, 0.34, 0.52)) < 0.05f, "DUCK: con el transporte parado arranca en la tecla");
             Rig d; auto val = [&] (const char* id) { return d.p.apvts.getRawParameterValue (id)->load(); };
             d.set ("lowCut", 150); d.set ("duck", 0.65f); d.p.loadFactory (45); d.p.loadRiff (30); d.p.chaos(); d.p.mutate();

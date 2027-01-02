@@ -7,6 +7,7 @@
 - **Tres presets cambian de categoría** y pasan a GABBER: Gabber Attachment, Raw Vacuum y Riot Tannoy. Suenan igual, y los proyectos que los usan no se ven afectados
 - En los menús, BASS va debajo de HYBRID y GABBER debajo de RAVE, para que apenas se ensanchen
 - **DRAG MIDI** saca el riff en su nota sugerida aunque no hayas tocado ninguna tecla, también al reabrir el proyecto. Antes salía en C1 (C3 en FL Studio)
+- **DUCK al 100 %** baja 40 dB en vez de llegar a silencio total: FL Studio podía cortar el eco final al exportar
 - Manual y demos al día
 
 El resto de presets y riffs no cambia.

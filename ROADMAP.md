@@ -47,6 +47,7 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 - [x] Gabber Attachment, Raw Vacuum y Riot Tannoy pasan a GABBER
 - [x] Build 43 probada en FL Studio: los 12 riffs, los 3 presets movidos, DUCK, guardar y reabrir
 - [x] DRAG MIDI saca el riff en su nota sugerida
+- [x] DUCK al 100 % ya no llega a silencio digital (cortaba la cola al exportar en FL)
 - [ ] Probar y publicar la 2.2.0
 
 ## Siguiente
