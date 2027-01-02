@@ -337,7 +337,7 @@ void VacuumRiotProcessor::loadRiff (int i)
     if (! isPositiveAndBelow (i, (int) vr::factoryRiffs().size())) return;
     pushHistory();
     const auto& f = vr::factoryRiffs()[(size_t) i];
-    riff.set (vr::parseRiff (f.notes)); riff.set (vr::parseRiff (f.notesB), 1); setParam ("riffLen", (float) f.length); setParam ("riffAB", *f.notesB != 0 ? 1.0f : 0.0f); setParam ("riffSwing", f.swing); riffPart = 0; markDirty();
+    riff.set (vr::parseRiff (f.notes)); riff.set (vr::parseRiff (f.notesB), 1); setParam ("riffLen", (float) f.length); setParam ("riffAB", *f.notesB != 0 ? 1.0f : 0.0f); setParam ("riffSwing", f.swing); riffPart = 0; lastKey = f.root; markDirty(); // DRAG MIDI sale en la nota sugerida hasta que se toque otra
     if (! riffSound) return;
     const auto& all = vr::factoryPresets();
     for (int k = 0; k < (int) all.size(); ++k) if (String (all[(size_t) k].name) == f.preset) applyFactory (k, true);
@@ -642,7 +642,7 @@ ValueTree VacuumRiotProcessor::stateTree() const
 void VacuumRiotProcessor::getStateInformation (MemoryBlock& dest)
 {
     MemoryOutputStream os (dest, false);
-    auto t = stateTree(); t.setProperty ("tab", uiTab.load(), nullptr);
+    auto t = stateTree(); t.setProperty ("tab", uiTab.load(), nullptr); t.setProperty ("lastKey", lastKey.load(), nullptr);
     t.writeToStream (os);
 }
 /** Tras pushHistory(): si lo que entra trae otra muestra, UNDO debe devolver la actual. */
@@ -696,6 +696,7 @@ void VacuumRiotProcessor::setStateInformation (const void* d, int size)
     const auto t = ValueTree::readFromData (d, (size_t) size);
     if (! restoreTree (t)) return;
     riffSound = (bool) t.getProperty ("riffSound", true);
+    lastKey = jlimit (0, 127, (int) t.getProperty ("lastKey", lastKey.load()));
     uiTab = jlimit (0, 1, (int) t.getProperty ("tab", r.riffOn->load() > 0.5f ? 1 : 0));
 }
 bool VacuumRiotProcessor::savePreset (const File& f)
@@ -737,6 +738,7 @@ bool VacuumRiotProcessor::loadRiffFile (const File& f)
     auto value = [&t] (const vr::ParamDef& d) { const auto v = (float) t.getChildWithProperty ("id", String (d.id)).getProperty ("value", d.def); return std::isfinite (v) ? v : d.def; };
     pushHistory();
     riff.set (partFrom (t, "riff")); riff.set (partFrom (t, "riffB"), 1); riffPart = 0;
+    if (t.hasProperty ("riffRoot")) lastKey = jlimit (0, 127, (int) t["riffRoot"]);
     const bool sound = riffSound, audio = t["sampleData"].getBinaryData() != nullptr;
     if (sound && audio) { keepAudioForUndo (t); sampleFromState (t); }
     bool partial = false;

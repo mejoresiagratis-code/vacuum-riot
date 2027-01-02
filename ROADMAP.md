@@ -45,6 +45,8 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 
 - [x] Categoría GABBER: 12 presets y 12 riffs nuevos
 - [x] Gabber Attachment, Raw Vacuum y Riot Tannoy pasan a GABBER
+- [x] Build 43 probada en FL Studio: los 12 riffs, los 3 presets movidos, DUCK, guardar y reabrir
+- [x] DRAG MIDI saca el riff en su nota sugerida
 - [ ] Probar y publicar la 2.2.0
 
 ## Siguiente

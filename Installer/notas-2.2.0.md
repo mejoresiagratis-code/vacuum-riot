@@ -6,6 +6,7 @@
 - **12 riffs nuevos** de dos partes, de 165 a 185 bpm, cada uno con su preset. Ya son 116
 - **Tres presets cambian de categoría** y pasan a GABBER: Gabber Attachment, Raw Vacuum y Riot Tannoy. Suenan igual, y los proyectos que los usan no se ven afectados
 - En los menús, BASS va debajo de HYBRID y GABBER debajo de RAVE, para que apenas se ensanchen
+- **DRAG MIDI** saca el riff en su nota sugerida aunque no hayas tocado ninguna tecla, también al reabrir el proyecto. Antes salía en C1 (C3 en FL Studio)
 - Manual y demos al día
 
 El resto de presets y riffs no cambia.

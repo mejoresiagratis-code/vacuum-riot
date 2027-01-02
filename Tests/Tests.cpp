@@ -380,6 +380,15 @@ int main (int argc, char** argv)
         tmp.getParentDirectory().deleteRecursively(); wall.deleteFile();
         StringArray names; for (auto& x : vr::factoryRiffs()) names.add (x.name); const int nr = names.size(); names.removeDuplicates (false);
         StringArray pn; for (auto& x : all) pn.add (x.name); const int np = pn.size(); pn.removeDuplicates (false); check (names.size() == nr && pn.size() == np, "nombres de riffs y presets sin repetir");
+        { // DRAG MIDI: en la nota sugerida si no se ha tocado nada, tambien al reabrir el proyecto o cargar un riff propio; si se toca otra, en esa
+            auto first = [] (VacuumRiotProcessor& p) { const auto f = p.writeRiffMidi(); FileInputStream is (f); MidiFile mf; if (mf.readFrom (is)) for (auto* e : *mf.getTrack (0)) if (e->message.isNoteOn()) return e->message.getNoteNumber(); return -1; };
+            const auto& rs = vr::factoryRiffs(); int pogo = 0; for (int k = 0; k < (int) rs.size(); ++k) if (String (rs[(size_t) k].name) == "Pogo") pogo = k;
+            Rig x; x.p.loadRiff (pogo); const int a = first (x.p);
+            MemoryBlock mb; x.p.getStateInformation (mb); Rig y; y.p.setStateInformation (mb.getData(), (int) mb.getSize()); const int b = first (y.p);
+            TemporaryFile tf (".vriff"); x.p.saveRiff (tf.getFile()); Rig z; z.p.loadRiffFile (tf.getFile()); const int c = first (z.p);
+            x.run (0.1, { { 0.0, on (41) }, { 0.05, off (41) } }); const int d = first (x.p);
+            check (a == 53 && b == 53 && c == 53 && d == 41, "DRAG MIDI en la nota sugerida: " + String (a) + ", reabierto " + String (b) + ", riff propio " + String (c) + ", tras tocar 41: " + String (d));
+        }
         const StringArray cats { "HOOVER", "SCREECH", "HYBRID", "BASS", "RAVE", "GABBER", "MAKINA", "HARD TECHNO", "MAKINA A+B", "HARD TECHNO A+B" }; bool known = true; // las mismas que byCategory: una que falte no saldria en el menu
         for (auto& x : all) known = known && cats.contains (x.cat); for (auto& x : vr::factoryRiffs()) known = known && cats.contains (x.cat); check (known, "todas las categorias salen en los menus");
     }
