@@ -99,9 +99,9 @@ private:
     preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
 struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; const char* notesB = ""; float swing = 0; };
 /** Notacion: semitono, "." silencio, "!" acento, "?" nota fantasma, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 84>& factoryRiffs()
+inline const std::array<NamedRiff, 104>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 84> r { {
+    static const std::array<NamedRiff, 104> r { {
         { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
         { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
         { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
@@ -185,7 +185,27 @@ inline const std::array<NamedRiff, 84>& factoryRiffs()
         { "HARD TECHNO A+B", "Taladro Doble", 16, "0! 0 0 0 . . 0! 0 0! 0 0 0 . . 1! 1", "Taladro", 3, 0.55f, 41, 152, "0! 0 0 0 . . 0! 0 3! 3 1 1 0! 0 12 12" },
         { "HARD TECHNO A+B", "Puerta Abierta", 16, "0! . 0? 0 . 0 0! . 0? 0 . 0 0! . 1 .", "Puerta Oxidada", 3, 0.6f, 41, 150, "0! . 0? 0 . 0 0! . 0? 0 6! . 5! . 1 0" },
         { "HARD TECHNO A+B", "Galope Largo", 16, "0! . 0 0 0! . 0 0 0! . 0 0 1! . 0 0", "150 Pressure", 3, 0.55f, 41, 152, "0! . 0 0 0! . 0 0 3! . 3 1 0! 0? 12 0?", 0.1f },
-        { "HARD TECHNO A+B", "Grito y Silencio", 16, "0!~ 0~ 12 . . . . . . . 0! . 0 . . .", "Concrete Scream", 3, 0.8f, 41, 150, "0!~ 0~ 12 . . . . . . . 1! . 0 . 6!~ 1" } } };
+        { "HARD TECHNO A+B", "Grito y Silencio", 16, "0!~ 0~ 12 . . . . . . . 0! . 0 . . .", "Concrete Scream", 3, 0.8f, 41, 150, "0!~ 0~ 12 . . . . . . . 1! . 0 . 6!~ 1" },
+        { "HARD TECHNO A+B", "Rodante Quinta", 16, ". 0 0! 0? . 0 0! 0? . 0 0! 0? . 0 7! 0?", "Sierra Rodante", 3, 0.65f, 41, 150, ". 0 0! 0? . 0 0! 12? . 0 -5! 0? . 0 -2! 1", 0.1f },
+        { "HARD TECHNO A+B", "Rodante a Tres", 16, ". 0? 0 0! . 0? 0! 0 . 0! 0? 0 . 0 0? 0!", "Motor Subterraneo", 3, 0.6f, 41, 152, ". 0? 0 0! . 0? 0! 0 . 3! 0? 0 . 1 0? 0!" },
+        { "HARD TECHNO A+B", "Octava Fantasma", 16, "0 12? 0! 0 . 12? 0! 0 0 12? 0! 0 . 12? 0! 3", "Rodante Sucio", 3, 0.6f, 41, 150, "0 12? 0! 0 . 12? 0! 0 1 12? 1! 1 . 12? 0! -2", 0.12f },
+        { "HARD TECHNO A+B", "Sube y Vuelve", 16, ". 0 0 0! . 1 1 1! . 3 3 3! . 1 1 0!", "Tunnel Rumble", 3, 0.6f, 36, 150, ". 0 0 0! . 1 1 1! . 6 6 5! . 3 1 0!" },
+        { "HARD TECHNO A+B", "Bajo en Grupos", 16, "0? 0! 0 . 0? 0! . 0 0? 0! 0 . 0! . 0 0?", "Raw Vacuum", 3, 0.65f, 36, 148, "0? 0! 0 . 0? 0! . 0 0? 3! 1 . 0! . -2 0?", 0.1f },
+        { "HARD TECHNO A+B", "Doble Golpe", 16, ". . 0! 0! . . . 0 . . 0! 0! . . 1 .", "Stab Cemento", 3, 0.5f, 41, 155, ". . 0! 0! . . . 0 . . 3! 3! . 1 . 0" },
+        { "HARD TECHNO A+B", "Cinco Golpes", 16, "0! . . 0 . . 0! . . 0 . . 0! . . .", "Pneumatic Stab", 3, 0.6f, 41, 152, "0! . . 0 . . 1! . . 0 . . 6! . 5 ." },
+        { "HARD TECHNO A+B", "Hueco Grande", 16, "0!~ 0 . 12! . . . . . . . . 0? 0? 0 0!", "Puerta Oxidada", 3, 0.75f, 41, 150, "0!~ 0 . 12! . . . . . . 6! . 5? 3? 1 0!" },
+        { "HARD TECHNO A+B", "Llamada Industrial", 16, ". . 12!~ 12 . . 11!~ 11 . . 12!~ 12 . 6 . .", "Pito Industrial", 3, 0.85f, 41, 152, ". . 12!~ 12 . . 8!~ 8 . . 7!~ 7~ 6~ 6 . ." },
+        { "HARD TECHNO A+B", "Motor Diesel", 16, "0! 0? 0 0? 0! 0? 0 0? 0! 0? 0 0? 0! 0? 0 1?", "Zumbido", 3, 0.6f, 41, 150, "0! 0? 0 0? 0! 0? 3 0? 0! 0? 1 0? -2! 0? -1 0?", 0.15f },
+        { "HARD TECHNO A+B", "Motor a Rafagas", 16, "0! 0 0 0 . . . . 0! 0 . . 0! . . .", "Taladro", 5, 0.7f, 41, 150, "0! 0 0 0 . . . . 0! 0 0 0 1! 1 12 12" },
+        { "HARD TECHNO A+B", "Motor que Cae", 16, "12! 0? 0 0 10! 0? 0 0 8! 0? 0 0 7! 0? 0 0", "Schranz Loop", 3, 0.55f, 41, 155, "6! 0? 0 0 5! 0? 0 0 3! 0? 0 0 1! 0? 0! 0" },
+        { "HARD TECHNO A+B", "Cinco Contra Cuatro", 15, "0! . 0? 0 . 0! . 0? 3 . 0! . 0? 1 .", "Dos Octavas", 3, 0.6f, 41, 150, "0! . 0? 0 . 0! . 0? 6 . 5! . 3? 1 ." },
+        { "HARD TECHNO A+B", "Siete y Siete", 14, "0!~ 12 . 0? 0 . 0 0!~ 12 . 0? 1 . 0", "Acid Riot", 3, 0.6f, 41, 150, "0!~ 12 . 0? 0 . 0 3!~ 10 . 0? 1 . -2" },
+        { "MAKINA A+B", "Rodante de Nave", 16, ". 0 12! 0 . 0 12! 0 . 0 12! 0 . 3 12! 3", "Nave Industrial", 3, 0.6f, 41, 168, ". -4 8! -4 . -4 8! -4 . -2 10! -2 . 5 10! 12" },
+        { "MAKINA A+B", "Pito a Tres", 16, "0! 0 0 7! 7 7 8! 8 8 7! 7 7 3! 3 5! 5", "Pito Nasal", 3, 0.75f, 60, 170, "-4! -4 -4 3! 3 3 5! 5 5 3! 3 3 2! 2 -2! 2" },
+        { "MAKINA A+B", "Cinco de Fiesta", 15, "0! 3 7 3 0 3! 7 12 7 3 5! 8 12 8 5", "Pluck de Arpegio", 3, 0.7f, 60, 165, "-4! 0 3 0 -4 -2! 2 5 2 -2 0! 3 7 12 7" },
+        { "MAKINA A+B", "Contra con Eco", 16, ". . 0! 0? . . 0! 0? . . 3! 3? . . 2! -2?", "Contratiempo", 3, 0.7f, 41, 168, ". . -4! -4? . . -4! -4? . . -2! -2? . 3! 5 7" },
+        { "MAKINA A+B", "Himno Cortado", 16, "7!~ 7 . 7 8! . 7 . 3!~ 3 . 3 5! . 3 .", "Metal Dorado", 3, 0.75f, 53, 168, "0!~ 0 . 0 3! . 5 . 7!~ 7 . 10 8 7 5 2" },
+        { "MAKINA A+B", "Vuelta a la Nave", 16, "12!~ 12~ 12 0? 10!~ 10 0? 8! 0? 7!~ 7 0? 8 7 5 3", "Muro Moderno", 3, 0.8f, 53, 170, "5!~ 5~ 5 0? 3!~ 3 0? 2! 0? 3!~ 3 0? 2 3 5 7" } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

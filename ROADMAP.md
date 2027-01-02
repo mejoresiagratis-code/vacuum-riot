@@ -36,10 +36,15 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 - [x] Limpieza: fuera los restos de macOS
 - [x] 2.0.0 publicada
 
+## 2.1: más riffs (en pruebas)
+
+- [x] 20 riffs nuevos de dos partes: bajos rodantes, patrones, motor y polimetría (104 en total)
+- [ ] Probar y publicar la 2.1.0
+
 ## Siguiente
 
 1. **Retocar presets** que no convenzan al usarlos en temas
-2. Más riffs, con ideas de 5 vídeos de Alice Efe (pendientes)
+2. Otra tanda de riffs con las notas de 5 vídeos de Alice Efe, que siguen sin verse
 
 ## Más adelante
 
