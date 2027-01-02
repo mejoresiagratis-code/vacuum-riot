@@ -1,10 +1,10 @@
 # Roadmap de Vacuum Riot
 
-Actualizado: 02-01-2027 · Versión publicada: **1.10.0 (build 36)** · Solo Windows, VST3 e instalador.
+Actualizado: 02-01-2027 · Versión publicada: **2.0.0 (build 38)** · Solo Windows, VST3 e instalador.
 
 ## Dónde estamos
 
-**Fase 5 de 5: versión redonda.** La 2.0 lleva el manual, las demos y la limpieza. Está en pruebas.
+**Las cinco fases están hechas.** La 2.0.0 está publicada. Lo que sigue son mejoras sueltas, según pida el uso en temas.
 
 | Fase | Estado | Versiones |
 |---|---|---|
@@ -12,7 +12,7 @@ Actualizado: 02-01-2027 · Versión publicada: **1.10.0 (build 36)** · Solo Win
 | 2. Riffs: secuenciador, riffs de fábrica y propios | Hecha | 1.1 – 1.3 |
 | 3. Makina y hard techno: contenido, mezcla, BUZZ y notas fantasma | Hecha | 1.4 – 1.6 |
 | 4. Afinar con uso real | Hecha | 1.6.x – 1.10 |
-| 5. Versión redonda: manual, demos y limpieza | **En pruebas** | 2.0 |
+| 5. Versión redonda: manual, demos y limpieza | Hecha | 2.0 |
 
 ## Fase 4
 
@@ -34,7 +34,7 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 - [x] Manual corto en español, en PDF, también en el menú Inicio
 - [x] Demos con bombo de los 84 riffs
 - [x] Limpieza: fuera los restos de macOS
-- [ ] Probar y publicar la 2.0.0
+- [x] 2.0.0 publicada
 
 ## Siguiente
 
