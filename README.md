@@ -1,10 +1,10 @@
 # Vacuum Riot
 
-Sintetizador VST3 para Windows de hoovers y screeches: 8 voces, dos motores con mezcla continua, 80 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
+Sintetizador VST3 para Windows de hoovers y screeches: 8 voces, dos motores con mezcla continua, 92 presets, generador de variaciones, secuenciador de riffs, capa de audio importado, distorsión, delay, reverb y expresión MIDI.
 
 ![Interfaz de Vacuum Riot](docs/interfaz.png)
 
-**[Manual corto (PDF)](docs/manual.pdf)** · Demos con bombo de los 104 riffs: [makina](docs/demo-makina.mp3) · [hard techno y rave](docs/demo-hard-techno.mp3)
+**[Manual corto (PDF)](docs/manual.pdf)** · Demos con bombo de los 116 riffs: [makina](docs/demo-makina.mp3) · [gabber](docs/demo-gabber.mp3) · [hard techno y rave](docs/demo-hard-techno.mp3)
 
 ## Descargar
 
@@ -71,7 +71,7 @@ Pulsa la estrella de un preset o un riff en su menú, o la que hay junto al nomb
 En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 32 pasos (dos partes de 16) transportada a esa nota, sincronizada con el DAW.
 
 - Arrastra un paso en vertical para cambiar su tono; un clic lo activa o silencia. ACC acentúa; un segundo clic lo convierte en GHOST, una nota fantasma muy floja. SLIDE liga con el siguiente.
-- RIFFS ofrece 104 frases de fábrica (rave, makina y hard techno). Las columnas A+B traen 44 de dos partes, algunas con swing. Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
+- RIFFS ofrece 116 frases de fábrica (rave, gabber, makina y hard techno). Las de gabber y las columnas A+B son de dos partes, algunas con swing. Cada una carga su preset, su RATE y su GATE y se activa sola; el menú sugiere el tempo y la nota. Los bloques con LOCK no cambian, y al desmarcar *Load sound + rate* solo se carga la frase.
 - *Save this riff...*, en el menú RIFFS, guarda tu frase con su sonido, el tempo y la última tecla tocada (y el audio importado, si lo hay) en `Documentos/Vacuum Riot Riffs`. Aparece en la columna USER; para borrarla o renombrarla, usa *Open riff folder*.
 - NEW RIFF inventa otra frase sin tocar el sonido.
 - VARY hace una variación de la frase que ves, sea de fábrica, tuya o de un MIDI: cambia unos pocos pasos, sobre todo hacia el final, con notas que ya estaban en ella, y los ilumina un momento. UNDO la deshace.

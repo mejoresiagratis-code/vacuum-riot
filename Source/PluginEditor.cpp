@@ -736,14 +736,17 @@ void VacuumRiotEditor::showTab (int t)
     tabSample.setToggleState (t == 0, dontSendNotification); tabRiff.setToggleState (t == 1, dontSendNotification);
     backdrop.repaint();
 }
-/** Una columna por estilo, aunque los nuevos se anadan al final de la lista (los proyectos guardan el indice). */
+/** Agrupa por estilo, aunque los nuevos se anadan al final de la lista (los proyectos guardan el indice). */
 template <typename List, typename AddItem>
 static void byCategory (PopupMenu& m, const List& list, AddItem&& add)
 {
-    StringArray cats; for (auto& x : list) cats.addIfNotAlreadyThere (x.cat);
-    for (auto& c : cats)
+    bool first = true;
+    for (const String c : { "HOOVER", "SCREECH", "HYBRID", "BASS", "RAVE", "GABBER", "MAKINA", "HARD TECHNO", "MAKINA A+B", "HARD TECHNO A+B" })
     {
-        if (c != cats[0]) m.addColumnBreak();
+        if (std::none_of (list.begin(), list.end(), [&] (auto& x) { return c == x.cat; })) continue;
+        const bool stacked = c == "BASS" || (c == "GABBER" && std::any_of (list.begin(), list.end(), [] (auto& x) { return String (x.cat) == "RAVE"; })); // comparten columna: el menu no se ensancha
+        if (! first && ! stacked) m.addColumnBreak();
+        first = false;
         m.addSectionHeader (c);
         for (int i = 0; i < (int) list.size(); ++i) if (c == list[(size_t) i].cat) add (i);
     }

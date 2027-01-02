@@ -99,9 +99,9 @@ private:
     preset, rate, gate: el sonido y la velocidad pensados para la frase. root y bpm son solo la sugerencia que muestra el menu. */
 struct NamedRiff { const char* cat; const char* name; int length; const char* notes; const char* preset; int rate; float gate; int root, bpm; const char* notesB = ""; float swing = 0; };
 /** Notacion: semitono, "." silencio, "!" acento, "?" nota fantasma, "~" liga con el siguiente. */
-inline const std::array<NamedRiff, 104>& factoryRiffs()
+inline const std::array<NamedRiff, 116>& factoryRiffs()
 {
-    static const std::array<NamedRiff, 104> r { {
+    static const std::array<NamedRiff, 116> r { {
         { "RAVE", "Rolling Root",   16, "0! 0 0 0 0! 0 0 0 0! 0 0 0 0! 0 0 0", "Reese Extractor", 3, 0.55f, 36, 150 },
         { "RAVE", "Offbeat Stabs",  16, ". . 0! . . . 0! . . . 0! . . . 0! 3", "Cyclone Stab", 3, 0.6f, 48, 145 },
         { "RAVE", "Rave Call",      16, "0! . . 0 . . 3! . 0 . . 7 . . 5! 3", "Belgian Carpet '91", 3, 0.7f, 48, 145 },
@@ -205,7 +205,19 @@ inline const std::array<NamedRiff, 104>& factoryRiffs()
         { "MAKINA A+B", "Cinco de Fiesta", 15, "0! 3 7 3 0 3! 7 12 7 3 5! 8 12 8 5", "Pluck de Arpegio", 3, 0.7f, 60, 165, "-4! 0 3 0 -4 -2! 2 5 2 -2 0! 3 7 12 7" },
         { "MAKINA A+B", "Contra con Eco", 16, ". . 0! 0? . . 0! 0? . . 3! 3? . . 2! -2?", "Contratiempo", 3, 0.7f, 41, 168, ". . -4! -4? . . -4! -4? . . -2! -2? . 3! 5 7" },
         { "MAKINA A+B", "Himno Cortado", 16, "7!~ 7 . 7 8! . 7 . 3!~ 3 . 3 5! . 3 .", "Metal Dorado", 3, 0.75f, 53, 168, "0!~ 0 . 0 3! . 5 . 7!~ 7 . 10 8 7 5 2" },
-        { "MAKINA A+B", "Vuelta a la Nave", 16, "12!~ 12~ 12 0? 10!~ 10 0? 8! 0? 7!~ 7 0? 8 7 5 3", "Muro Moderno", 3, 0.8f, 53, 170, "5!~ 5~ 5 0? 3!~ 3 0? 2! 0? 3!~ 3 0? 2 3 5 7" } } };
+        { "MAKINA A+B", "Vuelta a la Nave", 16, "12!~ 12~ 12 0? 10!~ 10 0? 8! 0? 7!~ 7 0? 8 7 5 3", "Muro Moderno", 3, 0.8f, 53, 170, "5!~ 5~ 5 0? 3!~ 3 0? 2! 0? 3!~ 3 0? 2 3 5 7" },
+        { "GABBER", "Puerto Viejo", 16, "0! . 0 . . 0 . . 3! . 3 . . 1 . .", "Rotterdam", 3, 0.8f, 53, 180, "0! . 0 . . 0 . . 6! . 5 . 3 . 1 ." },
+        { "GABBER", "Contra Gabber", 16, ". . 0! . . . 0! . . . 0! . . . 3! .", "Stab Gabber", 3, 0.7f, 53, 175, ". . 0! . . . 0! . . . -2! . . . 1! 0" },
+        { "GABBER", "Nave Clausurada", 16, "0! . 3 0! . 7 . 0 8! . 7 3! . 2 . 3", "Rave a 180", 3, 0.7f, 53, 170, "-4! . 0 -4! . 3 . -4 -2! . 2 -2! . 5 3 2" },
+        { "GABBER", "Pogo", 16, "0! 0 . 0! 0 . 0! . 0! 0 . 0! 0 . 3! .", "Hoover Triturado", 3, 0.65f, 53, 180, "0! 0 . 0! 0 . 0! . 1! 1 . 6! 5 . 3! 1" },
+        { "GABBER", "Sirena de Puerto", 16, "0!~ 0~ 0~ 0 3!~ 3~ 3~ 3 6!~ 6~ 6~ 6 5!~ 5~ 3~ 1", "Sirena Gabber", 1, 0.95f, 48, 175, "0!~ 0~ 0~ 0 3!~ 3~ 3~ 3 8!~ 8~ 7~ 7 6!~ 6~ 6 ." },
+        { "GABBER", "Silbato y Golpe", 16, "12! . 12 . 12 12 . . 10! . 10 . 7 7 . .", "Silbato Hardcore", 3, 0.65f, 53, 180, "12! . 12 . 12 12 . . 8! . 8 . 7 5 3 2" },
+        { "GABBER", "Himno de Estadio", 16, "0!~ 0 3 . 7!~ 7 8 7 5!~ 5 3 . 2!~ 2 -2 .", "Coro Distorsionado", 1, 0.9f, 53, 170, "0!~ 0 3 . 7!~ 7 10 8 7!~ 7 5 3 0!~ 0~ 0 ." },
+        { "GABBER", "Bajo a Golpes", 16, ". 0! 0 0 . 0! 0 0 . 0! 0 0 . 3! 1 0", "Bajo Recortado", 3, 0.65f, 41, 180, ". 0! 0 0 . 0! 0 0 . -2! -2 -2 . 1! 1 12" },
+        { "GABBER", "Grito Final", 16, "0!~ 0~ 0 . . . 0! . 0!~ 0 . . 6! . 5 .", "Screech Hardcore", 3, 0.8f, 53, 185, "0!~ 0~ 0 . . . 0! . 8! . 7 . 6! 5 3 1" },
+        { "GABBER", "Taladro a Tresillos", 12, "0! 0 0 . . . 0! 0 0 3! 3 3", "Taladro Hardcore", 4, 0.7f, 53, 175, "0! 0 0 . . . 6! 5 3 1! 1 0" },
+        { "GABBER", "Tiron Inverso", 16, ". . 0!~ 0 . . 0!~ 0 . . 3!~ 3 . . 1!~ 1", "Hoover Inverso", 3, 0.95f, 53, 175, ". . 0!~ 0 . . 0!~ 0 . . 6!~ 6 . 5!~ 5 3" },
+        { "GABBER", "Enjambre Bajo Techo", 16, "0!~ 0~ 0~ 12~ 0~ 0 3 . 0!~ 0~ 7~ 0 . 1 3 .", "Enjambre", 3, 0.9f, 53, 165, "0!~ 0~ 0~ 12~ 0~ 0 3 . -2!~ -2~ 5~ -2 . 1 0 ." } } };
     return r;
 }
 inline Riff parseRiff (const char* p)

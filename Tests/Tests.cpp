@@ -380,6 +380,8 @@ int main (int argc, char** argv)
         tmp.getParentDirectory().deleteRecursively(); wall.deleteFile();
         StringArray names; for (auto& x : vr::factoryRiffs()) names.add (x.name); const int nr = names.size(); names.removeDuplicates (false);
         StringArray pn; for (auto& x : all) pn.add (x.name); const int np = pn.size(); pn.removeDuplicates (false); check (names.size() == nr && pn.size() == np, "nombres de riffs y presets sin repetir");
+        const StringArray cats { "HOOVER", "SCREECH", "HYBRID", "BASS", "RAVE", "GABBER", "MAKINA", "HARD TECHNO", "MAKINA A+B", "HARD TECHNO A+B" }; bool known = true; // las mismas que byCategory: una que falte no saldria en el menu
+        for (auto& x : all) known = known && cats.contains (x.cat); for (auto& x : vr::factoryRiffs()) known = known && cats.contains (x.cat); check (known, "todas las categorias salen en los menus");
     }
 
     // 10. Editor

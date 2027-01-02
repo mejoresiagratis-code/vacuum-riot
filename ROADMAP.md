@@ -1,10 +1,10 @@
 # Roadmap de Vacuum Riot
 
-Actualizado: 02-01-2027 · Versión publicada: **2.0.0 (build 38)** · Solo Windows, VST3 e instalador.
+Actualizado: 02-01-2027 · Versión publicada: **2.1.0 (build 41)** · Solo Windows, VST3 e instalador.
 
 ## Dónde estamos
 
-**Las cinco fases están hechas.** La 2.0.0 está publicada. Lo que sigue son mejoras sueltas, según pida el uso en temas.
+**Las cinco fases están hechas.** La 2.1.0 está publicada y la 2.2 está en pruebas. Lo que sigue son mejoras sueltas, según pida el uso en temas.
 
 | Fase | Estado | Versiones |
 |---|---|---|
@@ -36,10 +36,16 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 - [x] Limpieza: fuera los restos de macOS
 - [x] 2.0.0 publicada
 
-## 2.1: más riffs (en pruebas)
+## 2.1: más riffs
 
 - [x] 20 riffs nuevos de dos partes: bajos rodantes, patrones, motor y polimetría (104 en total)
-- [ ] Probar y publicar la 2.1.0
+- [x] 2.1.0 publicada
+
+## 2.2: gabber / hardcore (en pruebas)
+
+- [x] Categoría GABBER: 12 presets y 12 riffs nuevos
+- [x] Gabber Attachment, Raw Vacuum y Riot Tannoy pasan a GABBER
+- [ ] Probar y publicar la 2.2.0
 
 ## Siguiente
 
@@ -48,6 +54,7 @@ Los presets no se borran ni se cambian de orden, porque los proyectos guardan su
 
 ## Más adelante
 
+- Otros géneros cercanos: hard trance (el siguiente candidato), hardstyle y acid; y más bajos
 - Segunda capa de screech, o delay y reverb que se aparten de la nota
 
 ## Descartado

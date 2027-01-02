@@ -1,0 +1,23 @@
+## Vacuum Riot 2.2
+
+**Gabber / hardcore**: categoría nueva en presets y riffs.
+
+- **12 presets nuevos:** hoovers distorsionados, stabs, sirena, silbato, screech, coro y bajo. Ya son 92
+- **12 riffs nuevos** de dos partes, de 165 a 185 bpm, cada uno con su preset. Ya son 116
+- **Tres presets cambian de categoría** y pasan a GABBER: Gabber Attachment, Raw Vacuum y Riot Tannoy. Suenan igual, y los proyectos que los usan no se ven afectados
+- En los menús, BASS va debajo de HYBRID y GABBER debajo de RAVE, para que apenas se ensanchen
+- Manual y demos al día
+
+El resto de presets y riffs no cambia.
+
+Los proyectos y presets de versiones anteriores siguen funcionando.
+
+## Qué descargar
+
+| Archivo | Para qué |
+|---|---|
+| `…-Windows-Setup.exe` | Instalar o actualizar |
+| `…-Manual.pdf` | Leer el manual |
+| `…-Windows-VST3.zip` | Copiar el VST3 a mano |
+
+Windows 10/11 de 64 bits. Sin firma comercial: *Más información → Ejecutar de todas formas*.
