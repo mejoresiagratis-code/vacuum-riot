@@ -1,8 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(VacuumRiot VERSION 1.10.0 LANGUAGES C CXX)
+project(VacuumRiot VERSION 2.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 if(MSVC)
   add_compile_options(/utf-8 /MP)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -17,22 +16,15 @@ else()
   FetchContent_MakeAvailable(JUCE)
 endif()
 
-set(VR_FORMATS VST3)
-if(APPLE)
-  list(APPEND VR_FORMATS AU)
-  enable_language(OBJC OBJCXX)
-endif()
-
 juce_add_plugin(VacuumRiot
   PRODUCT_NAME "Vacuum Riot"
   COMPANY_NAME "Vacuum Riot"
   BUNDLE_ID "com.vacuumriot.synth"
   PLUGIN_MANUFACTURER_CODE Vcrt
   PLUGIN_CODE Vrt1
-  FORMATS ${VR_FORMATS}
+  FORMATS VST3
   IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE
   VST3_CATEGORIES Instrument Synth
-  AU_MAIN_TYPE kAudioUnitType_MusicDevice
   COPY_PLUGIN_AFTER_BUILD FALSE)
 
 # JUCE no rehace este archivo al cambiar de version: con la cache, Windows mostraba una antigua en las propiedades

@@ -31,6 +31,10 @@ Type: files; Name: "{autoprograms}\Vacuum Riot.lnk"
 [Files]
 Source: "{#Dist}\VST3\Vacuum Riot.vst3\*"; DestDir: "{commoncf64}\VST3\Vacuum Riot.vst3"; Flags: recursesubdirs ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\manual.pdf"; DestDir: "{app}"; DestName: "Manual de Vacuum Riot.pdf"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\Manual de Vacuum Riot"; Filename: "{app}\Manual de Vacuum Riot.pdf"
 
 [Code]
 // Al actualizar no se vuelve a pedir la licencia

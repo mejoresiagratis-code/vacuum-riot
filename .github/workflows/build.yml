@@ -48,6 +48,8 @@ jobs:
           MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=$V" "/DBuild=${{ github.run_number }}" "/DDist=$(cygpath -w "$PWD/$A")" "/O$(cygpath -w "$PWD/release")" Installer/windows.iss
           MSYS_NO_PATHCONV=1 "release/VacuumRiot-$V-Windows-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           cmp "$A/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3" "/c/Program Files/Common Files/VST3/Vacuum Riot.vst3/Contents/x86_64-win/Vacuum Riot.vst3"
+          test -f "/c/Program Files/Vacuum Riot/Manual de Vacuum Riot.pdf"
+          cp docs/manual.pdf "release/VacuumRiot-$V-Manual.pdf"
           (cd "$A/VST3" && 7z a -bso0 "$OLDPWD/release/VacuumRiot-$V-Windows-VST3.zip" "Vacuum Riot.vst3")
       - uses: actions/upload-artifact@v4
         with: { name: VacuumRiot-Windows, path: release }

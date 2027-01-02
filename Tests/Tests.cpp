@@ -322,7 +322,7 @@ int main (int argc, char** argv)
             {
                 const auto& f = vr::factoryRiffs()[(size_t) i];
                 Rig d; Head hd; hd.play = false; hd.bpm = f.bpm; d.p.setPlayHead (&hd); d.p.loadRiff (i);
-                const double bar = (*f.notesB != 0 && f.rate == 3 ? 480.0 : 240.0) / f.bpm; auto o2 = d.run (bar * 2, { { 0, on (f.root) }, { bar * 1.95, off (f.root) } });
+                const double bar = (*f.notesB != 0 ? 480.0 : 240.0) / f.bpm; auto o2 = d.run (bar * 2, { { 0, on (f.root) }, { bar * 1.95, off (f.root) } });
                 wav (dir.getChildFile ("riff-" + String (i).paddedLeft ('0', 2) + ".wav"), o2, 48000); d.p.setPlayHead (nullptr);
             }
         }
@@ -404,7 +404,7 @@ int main (int argc, char** argv)
         Rig r; r.p.loadFactory (20); std::unique_ptr<AudioProcessorEditor> e (r.p.createEditor()); r.run (0.6, { { 0, on (48) }, { 0, MidiMessage::controllerEvent (1, 1, 50) } });
         const auto img = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); check (img.isValid(), "editor");
         if (argc > 1) { const auto f = dir.getChildFile ("ui.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os); }
-        r.p.uiTab = 1; r.set ("riffOn", 1); r.p.loadRiff (5); e.reset(); e.reset (r.p.createEditor()); r.run (0.7, { { 0, on (48) } });
+        r.p.uiTab = 1; r.set ("riffOn", 1); r.p.loadRiff (74); e.reset(); e.reset (r.p.createEditor()); r.run (0.7, { { 0, on (48) } });
         const auto im2 = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f); if (argc > 1) { const auto f = dir.getChildFile ("ui-riff.png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (im2, os); }
         if (argc > 1) for (int i = 0; i < (int) ui::themes().size(); ++i)
         {

@@ -4,11 +4,14 @@ Sintetizador VST3 para Windows de hoovers y screeches: 8 voces, dos motores con 
 
 ![Interfaz de Vacuum Riot](docs/interfaz.png)
 
+**[Manual corto (PDF)](docs/manual.pdf)** · Demos con bombo de los 84 riffs: [makina](docs/demo-makina.mp3) · [hard techno y rave](docs/demo-hard-techno.mp3)
+
 ## Descargar
 
 Instaladores en la [página de versiones](https://github.com/mejoresiagratis-code/vacuum-riot/releases/latest).
 
 - **`…-Windows-Setup.exe`** (Windows 10/11, 64 bits): instala, o actualiza si ya lo tenías. No lleva firma comercial: si SmartScreen avisa, *Más información → Ejecutar de todas formas*.
+- **`…-Manual.pdf`**: el manual. El instalador también lo deja en el menú Inicio.
 - **`…-Windows-VST3.zip`**: para instalar a mano. Copia `Vacuum Riot.vst3` en `C:\Program Files\Common Files\VST3`.
 
 La versión y el número de compilación se ven junto al logo del plugin.
