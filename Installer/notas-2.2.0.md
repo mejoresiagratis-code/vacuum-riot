@@ -6,7 +6,9 @@
 - **12 riffs nuevos** de dos partes, de 165 a 185 bpm, cada uno con su preset. Ya son 116
 - **Tres presets cambian de categoría** y pasan a GABBER: Gabber Attachment, Raw Vacuum y Riot Tannoy. Suenan igual, y los proyectos que los usan no se ven afectados
 - En los menús, BASS va debajo de HYBRID y GABBER debajo de RAVE, para que apenas se ensanchen
-- **DRAG MIDI** saca el riff en su nota sugerida aunque no hayas tocado ninguna tecla, también al reabrir el proyecto. Antes salía en C1 (C3 en FL Studio)
+- **Mismas octavas que FL Studio:** dentro de FL, el teclado y los menús nombran las notas como su piano roll (antes F2 en el plugin era F4 en FL)
+- **MIDI IN** conserva la octava: con la tecla que indica al importar, suena igual que el MIDI original
+- **DRAG MIDI** saca el riff en su nota sugerida aunque no hayas tocado ninguna tecla, también al reabrir el proyecto. Antes salía siempre en la nota 36
 - **DUCK al 100 %** baja 40 dB en vez de llegar a silencio total: FL Studio podía cortar el eco final al exportar
 - Manual y demos al día
 

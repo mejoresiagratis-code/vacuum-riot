@@ -58,6 +58,9 @@ public:
     std::atomic<bool> riffSound { true };
     bool saveRiff (const juce::File&) const;         // frase, sonido, tempo y ultima tecla
     bool loadRiffFile (const juce::File&);           // respeta riffSound y LOCK, igual que los de fabrica
+    /** Octava del do central (MIDI 60) en los nombres: la del DAW. FL Studio lo llama C5; los demas, C3. */
+    static int middleC() { static const int o = juce::PluginHostType().isFruityLoops() ? 5 : 3; return o; }
+    static juce::String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, middleC()); }
     static juce::String riffHint (const juce::File&);  // "168 bpm  F2", o "" si no se sabe
     void newRiff();
     void varyRiff (int part);                        // variacion de la parte que se ve: mismas notas y pulso, algunos pasos distintos
@@ -67,7 +70,8 @@ public:
     void editStep (int index, vr::Step);
     void beginRiffEdit() { pushHistory(); }
     juce::File writeRiffMidi() const;                // archivo temporal para arrastrar al DAW
-    std::atomic<int> lastKey { 36 }, uiTab { 0 }, riffPart { 0 };
+    int rootKey() const { const int k = lastKey; return k < 0 ? 36 : k; }
+    std::atomic<int> lastKey { -1 } /* -1: aun no se ha tocado ni sugerido ninguna */, uiTab { 0 }, riffPart { 0 };
 
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboard;

@@ -76,7 +76,8 @@ En la pestaña RIFF, actívalo y mantén una tecla: suena una frase de hasta 32 
 - NEW RIFF inventa otra frase sin tocar el sonido.
 - VARY hace una variación de la frase que ves, sea de fábrica, tuya o de un MIDI: cambia unos pocos pasos, sobre todo hacia el final, con notas que ya estaban en ella, y los ilumina un momento. UNDO la deshace.
 - A y B eligen qué parte ves y editas; A+B toca una detrás de otra. Si B está vacía, nace como variación de A.
-- MIDI IN convierte un archivo MIDI en riff (o suéltalo encima del plugin): toma la pista con más notas, hasta 32 pasos, y busca sola el RATE y el SWING. Es monofónico: de cada acorde queda la nota más aguda, y lo que se aleje más de una octava se acerca por octavas.
+- MIDI IN convierte un archivo MIDI en riff (o suéltalo encima del plugin): toma la pista con más notas, hasta 32 pasos, y busca sola el RATE y el SWING. Es monofónico: de cada acorde queda la nota más aguda, y busca la tecla con la que todo suena en su octava original (te la dice al importar). Solo si el MIDI abarca más de dos octavas se acercan las notas que no caben.
+- Los nombres de las notas siguen al DAW: en FL Studio el do central (MIDI 60) es C5, como en su piano roll; en los demás, C3.
 - SWING retrasa los pasos pares: 33 % equivale a tresillo.
 - DRAG MIDI se arrastra a una pista del DAW para seguir editando la frase allí, con las dos partes y el swing. En FL Studio, suéltalo en el botón del canal (sustituye sus notas) o en el piano roll; la Playlist no lo acepta.
 

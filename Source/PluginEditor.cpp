@@ -570,7 +570,7 @@ VacuumRiotEditor::VacuumRiotEditor (VacuumRiotProcessor& p)
         });
     };
 
-    keys.setAvailableRange (24, 96); keys.setOctaveForMiddleC (3); keys.setScrollButtonsVisible (false);
+    keys.setAvailableRange (24, 96); keys.setOctaveForMiddleC (VacuumRiotProcessor::middleC()); keys.setScrollButtonsVisible (false);
     keys.setBounds (106, 660, 934, 92); keys.setKeyWidth (934.0f / 43.0f);
     keys.setColour (MidiKeyboardComponent::shadowColourId, Colours::transparentBlack);
 
@@ -778,7 +778,7 @@ void VacuumRiotEditor::showRiffMenu()
     favs.reload();
     userRiffs = VacuumRiotProcessor::riffFolder().findChildFiles (File::findFiles, false, "*.vriff"); userRiffs.sort();
     const int nUser = jmin (200, userRiffs.size());
-    auto factory = [&] (int i) { const auto& f = riffs[(size_t) i]; addFavRow (m, i + 1, f.name, String (f.bpm) + " bpm  " + MidiMessage::getMidiNoteName (f.root, true, true, 3), false, Favourites::riff (f.name)); };
+    auto factory = [&] (int i) { const auto& f = riffs[(size_t) i]; addFavRow (m, i + 1, f.name, String (f.bpm) + " bpm  " + VacuumRiotProcessor::noteName (f.root), false, Favourites::riff (f.name)); };
     auto user = [&] (int k) { addFavRow (m, 2000 + k, userRiffs[k].getFileNameWithoutExtension(), VacuumRiotProcessor::riffHint (userRiffs[k]), false, Favourites::userFile (userRiffs[k])); };
     m.addSectionHeader ("FAVORITES");
     const int before = m.getNumItems();

@@ -415,16 +415,18 @@ void VacuumRiotProcessor::setTwoParts (bool on)
     setParam ("riffAB", on ? 1.0f : 0.0f);
     markDirty();
 }
+static const char* const rootTag = "Vacuum Riot root=";
 String VacuumRiotProcessor::importMidi (const File& f)
 {
     MidiFile mf; FileInputStream in (f);
     if (! in.openedOk() || ! mf.readFrom (in) || mf.getTimeFormat() <= 0) return "Ese archivo no es un MIDI que se pueda leer.";
     struct Note { double on, off; int n; float v; double end = 0; };      // end: final sin enderezar el swing
-    std::vector<Note> notes; const double tpq = mf.getTimeFormat();
+    std::vector<Note> notes; const double tpq = mf.getTimeFormat(); int wanted = -1;    // nota base escrita por DRAG MIDI
     // La pista con mas notas, sin contar la bateria (canal 10).
     for (int t = 0; t < mf.getNumTracks(); ++t)
     {
         MidiMessageSequence q (*mf.getTrack (t)); q.updateMatchedPairs(); std::vector<Note> mine;
+        for (auto* e : q) if (e->message.isTextMetaEvent()) { const auto s = e->message.getTextFromTextMetaEvent(); if (s.startsWith (rootTag)) wanted = s.fromFirstOccurrenceOf (rootTag, false, false).getIntValue(); }
         for (auto* e : q) if (e->message.isNoteOn() && e->message.getChannel() != 10)
         {
             const double a = e->message.getTimeStamp() / tpq, b = e->noteOffObject != nullptr ? e->noteOffObject->message.getTimeStamp() / tpq : a + 0.25;
@@ -493,6 +495,17 @@ String VacuumRiotProcessor::importMidi (const File& f)
         int out = 0; for (int p : pick) if (p >= 0 && std::abs (notes[(size_t) p].n - start - o) > 12) ++out;
         if (start + o >= 0 && start + o < 128 && out < best) { best = out; root = start + o; }
     }
+    // Que suene en su octava: si todas las notas caben a 12 semitonos de una tecla, se usa. Antes que otra, la que puso DRAG MIDI
+    // y la ultima tocada (o sugerida) si es la misma nota en otra octava; si no, la mas repetida que sirva.
+    auto fits = [&] (int o) { if (o < 0 || o > 127) return false; for (int p : pick) if (p >= 0 && std::abs (notes[(size_t) p].n - o) > 12) return false; return true; };
+    if (fits (wanted)) root = wanted;
+    else if (const int key = lastKey; key >= 0 && (key - start) % 12 == 0 && fits (key)) root = key;
+    else if (best > 0)
+    {
+        int votes[12] {}, top = -1; for (int p : pick) if (p >= 0) ++votes[notes[(size_t) p].n % 12];
+        for (int o = jmax (0, start - 24); o <= jmin (127, start + 24); ++o) if (fits (o) && votes[o % 12] > top) { top = votes[o % 12]; root = o; }
+    }
+    int moved = 0; for (int p : pick) if (p >= 0 && std::abs (notes[(size_t) p].n - root) > 12) ++moved;
     float mean = 0; int used = 0; for (int p : pick) if (p >= 0) { mean += notes[(size_t) p].v; ++used; }
     mean /= (float) used;
     const int lastStep = jlimit (1, 2 * maxPart, (int) std::ceil (end - 0.05));
@@ -524,7 +537,7 @@ String VacuumRiotProcessor::importMidi (const File& f)
     setParam ("riffLen", (float) len); setParam ("riffAB", two ? 1.0f : 0.0f); setParam ("riffRate", (float) rateOf[per]); setParam ("riffSwing", swing); setParam ("riffOn", 1);
     if (! gates.isEmpty()) { gates.sort(); setParam ("riffGate", gates[gates.size() / 2]); }
     lastKey = root;
-    riffNote = String (all) + " steps" + (cut ? " (first part of the file)" : "") + "  -  hold " + MidiMessage::getMidiNoteName (root, true, true, 3) + " for the original pitch";
+    riffNote = String (all) + " steps" + (cut ? " (first part of the file)" : "") + "  -  hold " + noteName (root) + " for the original pitch" + (moved > 0 ? "  -  " + String (moved) + " notes moved an octave" : String());
     markDirty();
     return {};
 }
@@ -536,7 +549,8 @@ File VacuumRiotProcessor::writeRiffMidi() const
     std::vector<vr::Step> s; for (int i = 0; i < len; ++i) s.push_back (riff.get (i / part)[(size_t) (i % part)]);
     const double t = tpq / perBeat[jlimit (0, 5, roundToInt (r.riffRate->load()))], gate = r.riffGate->load(), swing = r.riffSwing->load();
     auto at = [&] (int i) { return t * (i + (i % 2 ? swing : 0.0)); };
-    MidiMessageSequence q; const int root = lastKey;
+    MidiMessageSequence q; const int root = rootKey();
+    q.addEvent (MidiMessage::textMetaEvent (1, rootTag + String (root)), 0);      // para que MIDI IN vuelva a la misma tecla
     for (int i = 0; i < len; ++i)
     {
         const auto& a = s[(size_t) i]; if (! a.on) continue;
@@ -696,7 +710,7 @@ void VacuumRiotProcessor::setStateInformation (const void* d, int size)
     const auto t = ValueTree::readFromData (d, (size_t) size);
     if (! restoreTree (t)) return;
     riffSound = (bool) t.getProperty ("riffSound", true);
-    lastKey = jlimit (0, 127, (int) t.getProperty ("lastKey", lastKey.load()));
+    lastKey = jlimit (-1, 127, (int) t.getProperty ("lastKey", lastKey.load()));
     uiTab = jlimit (0, 1, (int) t.getProperty ("tab", r.riffOn->load() > 0.5f ? 1 : 0));
 }
 bool VacuumRiotProcessor::savePreset (const File& f)
@@ -720,7 +734,7 @@ bool VacuumRiotProcessor::loadPreset (const File& f)
 bool VacuumRiotProcessor::saveRiff (const File& f) const
 {
     auto t = stateTree();
-    t.setProperty ("riffBpm", roundToInt (bpm.load()), nullptr); t.setProperty ("riffRoot", lastKey.load(), nullptr);
+    t.setProperty ("riffBpm", roundToInt (bpm.load()), nullptr); t.setProperty ("riffRoot", rootKey(), nullptr);
     MemoryOutputStream os; t.writeToStream (os);
     f.getParentDirectory().createDirectory();
     return f.replaceWithData (os.getData(), os.getDataSize());
@@ -761,5 +775,5 @@ String VacuumRiotProcessor::riffHint (const File& f)
     if (f.getSize() > 256 * 1024) return {};         // lleva audio: no merece la pena leerlo solo para el menu
     const auto t = readTree (f);
     if (! t.hasProperty ("riffBpm")) return {};
-    return t["riffBpm"].toString() + " bpm  " + MidiMessage::getMidiNoteName (jlimit (0, 127, (int) t["riffRoot"]), true, true, 3);
+    return t["riffBpm"].toString() + " bpm  " + noteName (jlimit (0, 127, (int) t["riffRoot"]));
 }
